@@ -7,9 +7,15 @@ function niceStep(range) {
   return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
 }
 
-// points: [{ value, label }] en orden cronológico. Devuelve { svg, xs, ys } para la interacción.
+const TAG_ROOM = 22; // espacio mínimo entre puntos para escribir el número de cada uno
+const TAG_RISE = 12; // cuánto arriba del punto va su número
+
+// points: [{ value, label, tag?, key? }] en orden cronológico. `tag` es el número que va sobre el
+// punto (las repeticiones); si los puntos quedan muy juntos solo lo llevan los que tienen `key`.
+// Devuelve { svg, xs, ys, tagYs } para la interacción.
 export function lineChart(points, { width, height = 200, format = String }) {
-  const m = { top: 14, right: 44, bottom: 34, left: 12 };
+  const tagged = points.some((p) => p.tag);
+  const m = { top: tagged ? 28 : 14, right: 44, bottom: 34, left: 12 };
   const w = width - m.left - m.right;
   const h = height - m.top - m.bottom;
   const values = points.map((p) => p.value);
@@ -24,6 +30,10 @@ export function lineChart(points, { width, height = 200, format = String }) {
   const y = (v) => m.top + h - ((v - lo) / (hi - lo)) * h;
   const xs = points.map((_, i) => x(i));
   const ys = points.map((p) => y(p.value));
+  const tagYs = ys.map((py) => py - TAG_RISE);
+  const roomy = points.length < 2 || w / (points.length - 1) >= TAG_ROOM;
+  const tags = tagged ? points.map((p, i) => (p.tag && (roomy || p.key)
+    ? `<text class="tag" x="${xs[i].toFixed(1)}" y="${tagYs[i].toFixed(1)}" text-anchor="middle" data-i="${i}">${p.tag}</text>` : '')).join('') : '';
 
   const grid = [];
   for (let v = lo; v <= hi + 1e-9; v += step) {
@@ -44,11 +54,13 @@ export function lineChart(points, { width, height = 200, format = String }) {
     <path class="line" d="${line}"/>
     <line class="cross" x1="0" x2="0" y1="${m.top}" y2="${m.top + h}" visibility="hidden"/>
     ${xs.map((px, i) => `<circle class="dot" cx="${px}" cy="${ys[i]}" r="4"/>`).join('')}
+    ${tags}
     <circle class="focus" r="7" visibility="hidden"/>
+    ${tagged ? '<text class="focus-tag" text-anchor="middle" visibility="hidden"></text>' : ''}
     <text class="axis" x="${xs[0]}" y="${height - 8}" text-anchor="${points.length === 1 ? 'middle' : 'start'}">${first}</text>
     ${points.length > 1 ? `<text class="axis" x="${xs.at(-1)}" y="${height - 8}" text-anchor="end">${last}</text>` : ''}
   </svg>`;
-  return { svg, xs, ys };
+  return { svg, xs, ys, tagYs };
 }
 
 export function sparkline(values, { width = 64, height = 26 } = {}) {

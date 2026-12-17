@@ -101,3 +101,23 @@ desde su iPhone 15 Pro, sin depender de la computadora.
 - `docs/galeria.html` muestra todos los dibujos juntos; `docs/dibujos.png`, la lámina;
   `docs/dibujos-antes-ahora.png`, la comparación con el método anterior.
 - "Agregar ejercicio" ofrece volver a agregar los que se quitaron (conservan historial).
+
+## Agregado 2026-12-17: progreso en fuerza y en peso con reps
+- Pedido de Lucas: ver progreso también cuando repite el peso y hace más repeticiones, sin perder de
+  vista qué peso y cuántas repeticiones hizo.
+- Enfoques considerados: solo el peso más alto (lo que había; no muestra las reps de más), kilos
+  totales movidos (baja si un día hace una serie menos aunque esté más fuerte) y fuerza estimada.
+  Lucas eligió fuerza estimada, con un selector para ver peso y reps (idea suya).
+- Fuerza estimada = peso × (1 + reps ÷ 30) (fórmula de Epley; con 1 rep es el peso). Cada día vale
+  su mejor serie según esa cuenta.
+- En el detalle de un ejercicio, un selector "Fuerza | Peso y reps" arriba del gráfico (no se
+  cambia deslizando porque arrastrar sobre el gráfico recorre los días). Empieza en Fuerza y se
+  recuerda la última elección en el teléfono. Los números de arriba (récord, cuánto subió) siguen
+  la vista elegida.
+- "Peso y reps": la línea es el peso más alto del día y cada punto lleva sus repeticiones. Si no
+  entran todas, quedan las del primero, el último, los cambios de peso y los récords de reps.
+- En las dos vistas, tocar o arrastrar muestra arriba todas las series de ese día.
+- El historial marca cuando hizo más repeticiones que nunca con un peso que ya había levantado
+  ("+2 reps con 100 kg"; si pasa con varios pesos el mismo día, se muestra el más pesado).
+- La lista de Progreso usa la fuerza estimada para la mini línea y el "+".
+- Ejercicios sin peso: sin selector, se miden en repeticiones como antes.

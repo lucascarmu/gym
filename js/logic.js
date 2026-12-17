@@ -82,22 +82,46 @@ export function isRecord(state, exerciseId, set, sessionId) {
   return beats(set, bestSet(prior, bodyweight), bodyweight);
 }
 
+// Fuerza estimada: cuánto podrías levantar una vez (fórmula de Epley). Sube con más peso o con más
+// repeticiones, así que muestra los dos tipos de progreso en una sola línea.
+export function strength(weight, reps) {
+  return reps <= 1 ? weight : weight * (1 + reps / 30);
+}
+
+// Más repeticiones que nunca con un peso ya levantado antes. Si pasa con varios pesos el mismo día,
+// vale el más pesado.
+function repGainOf(sets, before) {
+  let found = null;
+  for (const set of sets) {
+    const prior = before.filter((x) => x.weight === set.weight);
+    if (!prior.length) continue;
+    const gain = set.reps - Math.max(...prior.map((x) => x.reps));
+    if (gain > 0 && (!found || set.weight > found.weight)) found = { weight: set.weight, gain };
+  }
+  return found;
+}
+
 export function progressSeries(state, exerciseId) {
   const bodyweight = state.exercises[exerciseId]?.bodyweight ?? false;
+  const before = [];
   return [...state.sessions]
     .sort(byDate)
     .map((session) => ({ session, sets: setsOf(session, exerciseId) }))
     .filter((x) => x.sets.length)
     .map(({ session, sets }) => {
       const best = bestSet(sets, bodyweight);
-      return {
+      const point = {
         date: session.startedAt,
         value: bodyweight ? best.reps : best.weight,
         reps: best.reps,
         weight: best.weight,
+        strength: bodyweight ? null : Math.max(...sets.map((x) => strength(x.weight, x.reps))),
+        repGain: bodyweight ? null : repGainOf(sets, before),
         sessionId: session.id,
         sets,
       };
+      before.push(...sets);
+      return point;
     });
 }
 

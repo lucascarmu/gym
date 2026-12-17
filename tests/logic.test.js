@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseSetsText, parseNote, snapToStep, previousSets, suggestNext, bestSet,
-  isRecord, progressSeries, formatSets, formatWeight, relativeDay, sessionStats,
+  isRecord, progressSeries, formatSets, formatWeight, relativeDay, sessionStats, strength,
 } from '../js/logic.js';
 import { NOTE_TEXT } from '../js/seed.js';
 
@@ -118,4 +118,40 @@ test('sessionStats counts sets, volume and records', () => {
     session('b', '2026-12-08T10:00:00Z', [{ exerciseId: 'e1', ...s(6, 105) }, { exerciseId: 'e1', ...s(6, 90) }]),
   ]);
   assert.deepEqual(sessionStats(st, st.sessions[1]), { sets: 2, volume: 1170, records: 1 });
+});
+
+test('strength estimates a one-rep max from weight and reps', () => {
+  assert.equal(strength(100, 1), 100);
+  assert.equal(strength(100, 6), 120);
+  assert.ok(Math.abs(strength(100, 8) - 126.67) < 0.01);
+  assert.ok(strength(100, 8) > strength(105, 6), 'two more reps with 100 beat 105 for 6');
+});
+
+test('progressSeries gives the best estimated strength of each session', () => {
+  const st = stateWith([
+    session('a', '2026-12-01T10:00:00Z', [{ exerciseId: 'e1', ...s(6, 100) }, { exerciseId: 'e1', ...s(12, 90) }]),
+    session('b', '2026-12-08T10:00:00Z', [{ exerciseId: 'e2', ...s(12, null) }]),
+  ]);
+  const [a] = progressSeries(st, 'e1');
+  assert.ok(Math.abs(a.strength - 126) < 1e-9, `12×90 estimates more than 6×100 (${a.strength})`);
+  assert.deepEqual([a.weight, a.reps], [100, 6], 'the heaviest set is still the one shown as weight');
+  assert.equal(progressSeries(st, 'e2')[0].strength, null);
+});
+
+test('progressSeries marks more reps with a weight already lifted', () => {
+  const st = stateWith([
+    session('a', '2026-12-01T10:00:00Z', [{ exerciseId: 'e1', ...s(6, 100) }, { exerciseId: 'e1', ...s(6, 90) }]),
+    session('b', '2026-12-08T10:00:00Z', [{ exerciseId: 'e1', ...s(8, 100) }, { exerciseId: 'e1', ...s(6, 90) }]),
+    session('c', '2026-12-15T10:00:00Z', [{ exerciseId: 'e1', ...s(6, 105) }]),
+    session('d', '2026-12-22T10:00:00Z', [{ exerciseId: 'e1', ...s(7, 105) }, { exerciseId: 'e1', ...s(9, 90) }]),
+    session('e', '2026-12-29T10:00:00Z', [{ exerciseId: 'e2', ...s(12, null) }]),
+    session('f', '2027-01-05T10:00:00Z', [{ exerciseId: 'e2', ...s(14, null) }]),
+  ]);
+  assert.deepEqual(progressSeries(st, 'e1').map((p) => p.repGain), [
+    null,
+    { weight: 100, gain: 2 },
+    null,
+    { weight: 105, gain: 1 },
+  ]);
+  assert.deepEqual(progressSeries(st, 'e2').map((p) => p.repGain), [null, null], 'reps-only exercises already chart reps');
 });

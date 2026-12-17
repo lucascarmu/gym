@@ -36,6 +36,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 button:focus-visible, input:focus-visible, select:focus-visible, .track:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
 input, select { font: inherit; color: inherit; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de los gráficos */
 
 /* ---------- Pantallas ---------- */
 .screen { padding: calc(var(--top) + 20px) 20px calc(var(--bottom) + 104px); max-width: 560px; margin: 0 auto; }
@@ -249,12 +250,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .chart .dot { fill: var(--accent); stroke: var(--steel); stroke-width: 2; }
 .chart .focus { fill: var(--accent); stroke: var(--chalk); stroke-width: 2.5; }
 .chart .cross { stroke: var(--dust); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .tag, .chart .focus-tag { font: 700 15px var(--num); paint-order: stroke; stroke: var(--steel); stroke-width: 5px; stroke-linejoin: round; }
+.chart .tag { fill: var(--dust); }
+.chart .focus-tag { fill: var(--chalk); }
+.chart-note { color: var(--dust); font-size: 13px; padding: 0 16px 8px 10px; }
+.switch { display: flex; margin-top: 18px; padding: 4px; background: var(--steel); border-radius: 16px; }
+.switch button { flex: 1; height: 44px; border-radius: 12px; color: var(--dust); font-weight: 600; }
+.switch button[aria-pressed="true"] { background: var(--chalk); color: var(--iron); }
 .history { list-style: none; background: var(--steel); border-radius: 22px; overflow: hidden; }
 .history li + li { border-top: 1px solid var(--steel-2); }
 .history button { display: flex; gap: 12px; align-items: baseline; width: 100%; padding: 14px 16px; text-align: left; }
 .history button:active { background: var(--steel-2); }
 .h-date { flex: none; width: 72px; color: var(--dust); font-size: 15px; }
-.h-sets { font: 700 20px/1.2 var(--num); padding-top: 2px; }
+.h-main { min-width: 0; }
+.h-sets { display: block; font: 700 20px/1.2 var(--num); padding-top: 2px; }
+.h-gain { display: block; color: var(--accent); font-size: 14px; font-weight: 600; margin-top: 2px; }
 
 /* ---------- Ajustes ---------- */
 .row .disc { width: 36px; height: 36px; font-size: 18px; box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .16); }
