@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dibujos de ejercicios</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    body { padding: 24px 16px 40px; }
+    h1 { font: 700 44px/1 var(--num); margin: 0 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    figure { margin: 0; background: var(--iron); border: 1px solid var(--steel-2); border-radius: 20px; padding: 14px 14px 12px; }
+    figure .fig { display: block; width: 100%; height: 190px; }
+    figcaption { color: var(--dust); font-size: 15px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Dibujos de ejercicios</h1>
+  <div class="grid" id="grid"></div>
+  <script type="module">
+    import { figureSvg, FIGURE_KEYS } from '../js/figures.js';
+    const names = {
+      'press-plano': 'Press plano', 'press-inclinado-smith': 'Press inclinado Smith',
+      'aperturas-polea-arrodillado': 'Polea aperturas', 'sillon-cuadriceps': 'Sillón cuádriceps',
+      'prensa': 'Prensa', 'squat-guiado': 'Squat guiado', 'deadlift': 'Deadlift', 'dorsalera': 'Dorsalera',
+      'posterior-mancuernas': 'Hombro posterior con mancuernas', 'biceps-scott': 'Bíceps Scott', 'curl-biceps': 'Curl bíceps',
+      'hombro-polea': 'Hombro polea', 'triceps-uni': 'Tríceps uni', 'triceps-polea': 'Tríceps polea',
+      'press-militar-uni': 'Press militar uni', 'sillon-isquios': 'Sillón isquios',
+      'elevacion-piernas-colgado': 'Elevación de cadera (piernas colgado)', 'remo-uni-polea': 'Remo uni',
+    };
+    const grid = document.getElementById('grid');
+    grid.innerHTML = FIGURE_KEYS.map((key) =>
+      `<figure>${figureSvg(key, names[key])}<figcaption>${names[key]}</figcaption></figure>`).join('');
+  </script>
+</body>
+</html>

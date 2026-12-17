@@ -1,0 +1,215 @@
+import { exportJSON, importJSON } from '../store.js';
+import { uid } from '../seed.js';
+import { relativeDay, formatWeight } from '../logic.js';
+import { dayColor, esc, icon, toast, confirmSheet, promptSheet, actionSheet } from '../ui.js';
+import { figureSvg, figureKeyFor } from '../figures.js';
+
+const BACKUP_KEY = 'gym.lastBackup';
+const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+function isInstalled() {
+  return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+}
+
+function backupLine() {
+  const last = localStorage.getItem(BACKUP_KEY);
+  return last ? `Tu última copia es de ${relativeDay(last)}.` : 'Todavía no guardaste ninguna copia.';
+}
+
+async function saveBackup(state) {
+  const date = new Date().toISOString().slice(0, 10);
+  const file = new File([exportJSON(state)], `gym-${date}.json`, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Copia de Gym' });
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    localStorage.setItem(BACKUP_KEY, new Date().toISOString());
+    return true;
+  } catch (error) {
+    if (error.name !== 'AbortError') toast('No se pudo guardar la copia. Probá de nuevo.', 'error');
+    return false;
+  }
+}
+
+export function renderSettings(root, ctx) {
+  const { state } = ctx;
+  const sets = state.sessions.filter((x) => !x.imported).reduce((n, x) => n + x.sets.length, 0);
+  const workouts = state.sessions.filter((x) => !x.imported && x.sets.length).length;
+
+  root.innerHTML = `<div class="screen">
+    <h1 class="title">Ajustes</h1>
+    <h2 class="section-title">Tu rutina</h2>
+    <div class="rows">
+      ${state.days.map((day, i) => `<button class="row" data-day="${day.id}" style="--accent:${dayColor(i)}">
+        <span class="disc">${day.exerciseIds.length}</span>
+        <span class="row-main"><span class="row-name">${esc(day.name)}</span></span>${icon.chevron}</button>`).join('')}
+      <button class="row add" data-add-day><span class="plus">${plus}</span>Agregar día</button>
+    </div>
+
+    <h2 class="section-title">Copia de seguridad</h2>
+    <div class="rows">
+      <button class="row" data-backup><span class="row-main"><span class="row-name">Guardar copia</span>
+        <span class="row-meta">${backupLine()}</span></span>${icon.chevron}</button>
+      <button class="row" data-restore><span class="row-main"><span class="row-name">Restaurar copia</span>
+        <span class="row-meta">Usá un archivo que guardaste antes.</span></span>${icon.chevron}</button>
+    </div>
+    <input type="file" accept="application/json,.json" hidden data-file>
+    <p class="note">Tus datos están solo en este teléfono: ${workouts} ${workouts === 1 ? 'entrenamiento' : 'entrenamientos'} y ${sets} ${sets === 1 ? 'serie' : 'series'}. Si borrás la app, se pierden. Guardá una copia en iCloud Drive cada tanto.</p>
+
+    ${isInstalled() ? '' : `<h2 class="section-title">Instalar en el iPhone</h2>
+    <ol class="steps">
+      <li>Abrí esta página en <b>Safari</b>.</li>
+      <li>Tocá <b>Compartir</b> y después <b>Agregar a pantalla de inicio</b>.</li>
+      <li>Abrí Gym desde el ícono nuevo.</li>
+    </ol>`}
+  </div>`;
+
+  root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => renderDay(root, ctx, b.dataset.day)));
+  root.querySelector('[data-add-day]').addEventListener('click', async () => {
+    const name = await promptSheet({ title: 'Nombre del día nuevo', placeholder: 'Ej.: Full body', action: 'Agregar día' });
+    if (!name) return;
+    const day = { id: uid(), name, exerciseIds: [] };
+    state.days.push(day);
+    ctx.save();
+    renderDay(root, ctx, day.id);
+  });
+  root.querySelector('[data-backup]').addEventListener('click', async () => {
+    if (await saveBackup(state)) { toast('Copia guardada'); renderSettings(root, ctx); }
+  });
+  const fileInput = root.querySelector('[data-file]');
+  root.querySelector('[data-restore]').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    let next;
+    try {
+      next = importJSON(await file.text());
+    } catch (error) {
+      toast(error.message, 'error');
+      return;
+    }
+    const count = next.sessions.filter((x) => !x.imported && x.sets.length).length;
+    const ok = await confirmSheet({
+      title: '¿Restaurar esta copia?',
+      message: `Tiene ${count} ${count === 1 ? 'entrenamiento' : 'entrenamientos'}. Reemplaza todo lo que hay ahora en el teléfono.`,
+      action: 'Restaurar copia',
+    });
+    if (!ok) return;
+    ctx.replace(next);
+    toast('Copia restaurada');
+  });
+}
+
+function renderDay(root, ctx, dayId) {
+  const { state } = ctx;
+  const index = state.days.findIndex((d) => d.id === dayId);
+  const day = state.days[index];
+  const exercises = day.exerciseIds.map((id) => state.exercises[id]).filter(Boolean);
+  const tag = (ex) => (ex.bodyweight ? 'solo reps' : `de a ${formatWeight(ex.step)} kg`);
+
+  root.innerHTML = `<div class="screen detail" style="--accent:${dayColor(index)}">
+    <button class="back" data-back>${icon.back}Ajustes</button>
+    <h1 class="title">${esc(day.name)}</h1>
+    <div class="rows" style="margin-top:22px">
+      <button class="row" data-rename><span class="row-main"><span class="row-name">Cambiar nombre del día</span></span>${icon.chevron}</button>
+    </div>
+    <h2 class="section-title">Ejercicios</h2>
+    <div class="rows">
+      ${exercises.map((ex) => `<button class="row" data-ex="${ex.id}">
+        <span class="thumb">${figureSvg(ex.figure)}</span>
+        <span class="row-main"><span class="row-name">${esc(ex.name)}</span></span>
+        <span class="tag">${tag(ex)}</span>${icon.chevron}</button>`).join('')}
+      <button class="row add" data-add-ex><span class="plus">${plus}</span>Agregar ejercicio</button>
+    </div>
+    <p class="note">Tocá un ejercicio para cambiarle el nombre, moverlo o elegir de a cuántos kilos sube la regla.</p>
+    <div class="rows" style="margin-top:28px">
+      <button class="row danger" data-delete-day>Borrar este día</button>
+    </div>
+  </div>`;
+  window.scrollTo(0, 0);
+  const again = () => { ctx.save(); renderDay(root, ctx, dayId); };
+
+  root.querySelector('[data-back]').addEventListener('click', () => { renderSettings(root, ctx); window.scrollTo(0, 0); });
+  root.querySelector('[data-rename]').addEventListener('click', async () => {
+    const name = await promptSheet({ title: 'Nombre del día', value: day.name });
+    if (name) { day.name = name; again(); }
+  });
+  root.querySelector('[data-add-ex]').addEventListener('click', async () => {
+    // Ejercicios que se quitaron de todos los días: se pueden volver a agregar con su historial.
+    const inUse = new Set(state.days.flatMap((d) => d.exerciseIds));
+    const removed = Object.values(state.exercises).filter((x) => !inUse.has(x.id));
+    let choice = 'new';
+    if (removed.length) {
+      choice = await actionSheet({
+        title: 'Agregar ejercicio',
+        actions: [{ key: 'new', label: 'Crear ejercicio nuevo' },
+          ...removed.map((x) => ({ key: x.id, label: `Volver a agregar ${x.name}` }))],
+      });
+      if (!choice) return;
+    }
+    if (choice !== 'new') {
+      day.exerciseIds.push(choice);
+      again();
+      return;
+    }
+    const name = await promptSheet({ title: 'Ejercicio nuevo', placeholder: 'Ej.: Fondos en paralelas', action: 'Agregar' });
+    if (!name) return;
+    const ex = { id: uid(), name, step: 2.5, bodyweight: false, figure: figureKeyFor(name) };
+    state.exercises[ex.id] = ex;
+    day.exerciseIds.push(ex.id);
+    again();
+  });
+  root.querySelector('[data-delete-day]').addEventListener('click', async () => {
+    const ok = await confirmSheet({
+      title: `¿Borrar ${day.name}?`,
+      message: 'Tu historial de esos ejercicios se conserva en Progreso.',
+      action: 'Borrar día',
+    });
+    if (!ok) return;
+    state.days.splice(index, 1);
+    ctx.save();
+    renderSettings(root, ctx);
+  });
+
+  root.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', async () => {
+    const ex = state.exercises[b.dataset.ex];
+    const at = day.exerciseIds.indexOf(ex.id);
+    const actions = [
+      { key: 'rename', label: 'Cambiar nombre' },
+      ...(at > 0 ? [{ key: 'up', label: 'Mover arriba' }] : []),
+      ...(at < day.exerciseIds.length - 1 ? [{ key: 'down', label: 'Mover abajo' }] : []),
+      ...(ex.bodyweight ? [] : [{ key: 'step', label: `Cambiar salto de peso (ahora ${formatWeight(ex.step)} kg)` }]),
+      { key: 'bw', label: ex.bodyweight ? 'Cambiar a ejercicio con peso' : 'Cambiar a solo repeticiones' },
+      { key: 'remove', label: 'Quitar de este día', tone: 'warn' },
+    ];
+    const choice = await actionSheet({ title: ex.name, actions });
+    if (choice === 'rename') {
+      const name = await promptSheet({ title: 'Nombre del ejercicio', value: ex.name });
+      if (name) { ex.name = name; again(); }
+    } else if (choice === 'up' || choice === 'down') {
+      const to = choice === 'up' ? at - 1 : at + 1;
+      [day.exerciseIds[at], day.exerciseIds[to]] = [day.exerciseIds[to], day.exerciseIds[at]];
+      again();
+    } else if (choice === 'step') {
+      const step = await actionSheet({
+        title: '¿De a cuántos kilos sube la regla?',
+        actions: [1, 2.5, 5].map((v) => ({ key: String(v), label: `${formatWeight(v)} kg` })),
+      });
+      if (step) { ex.step = Number(step); again(); }
+    } else if (choice === 'bw') {
+      ex.bodyweight = !ex.bodyweight;
+      again();
+    } else if (choice === 'remove') {
+      day.exerciseIds.splice(at, 1);
+      again();
+      toast(`${ex.name} se quitó del día. Su historial sigue en Progreso.`);
+    }
+  }));
+}
