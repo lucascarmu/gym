@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   localDate, restingEnergy, activityFactor, targets, macrosFor, dayTotals, per100From, weeklyRate, suggestion,
-  latestWeight, weighInDue,
+  latestWeight, weighInDue, estimatedSpend, goalFor,
 } from '../js/nutrition.js';
 
 const near = (actual, expected, tol = 0.01) => assert.ok(Math.abs(actual - expected) <= tol, `${actual} ≠ ${expected}`);
@@ -39,6 +39,22 @@ test('the weekly adjustment moves calories and carbs only', () => {
   assert.equal(more.kcal, 2130);
   assert.deepEqual([more.protein, more.fat], [base.protein, base.fat]);
   assert.ok(more.carbs - base.carbs >= 37 && more.carbs - base.carbs <= 38);
+});
+
+test('targets uses a measured spend instead of the estimate', () => {
+  assert.equal(targets(lucas, 80, 0, 2500).kcal, 2000); // 2500 × 0,8
+  assert.equal(targets(lucas, 80, 150, 2500).kcal, 2150);
+  assert.deepEqual(targets(lucas, 80, 0, null), targets(lucas, 80));
+});
+
+test('goalFor uses the Watch when there is one', () => {
+  const n = { profile: lucas, adjustment: 0, watch: null };
+  assert.deepEqual(goalFor(n, 80), targets(lucas, 80));
+  assert.equal(goalFor({ ...n, watch: { kcal: 2500, days: 14, at: '2026-12-18T10:00:00.000Z' } }, 80).kcal, 2000);
+});
+
+test('estimatedSpend is resting energy times activity', () => {
+  near(estimatedSpend(lucas, 80), 1767.5 * 1.4);
 });
 
 test('carbs never go negative and fat gives way first', () => {

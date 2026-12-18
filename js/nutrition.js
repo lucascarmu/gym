@@ -33,10 +33,16 @@ export const GOAL_CHANGE = {
   cut: { slow: -0.1, normal: -0.2, fast: -0.25 },
 };
 
+// Gasto diario estimado con el estudio: reposo × cuánto se mueve.
+export function estimatedSpend(profile, weightKg) {
+  return restingEnergy(profile, weightKg) * activityFactor(profile.activity, profile.trainingDays);
+}
+
 // Metas del día. Proteína por kilo (más al definir), grasas por kilo y el resto en carbohidratos.
 // Si los carbohidratos quedaran por debajo de 50 g, las grasas ceden hasta 0,6 g por kilo.
-export function targets(profile, weightKg, adjustment = 0) {
-  const spend = restingEnergy(profile, weightKg) * activityFactor(profile.activity, profile.trainingDays);
+// `spend`: gasto medido (Apple Watch) en lugar del estimado.
+export function targets(profile, weightKg, adjustment = 0, spend = null) {
+  spend ??= estimatedSpend(profile, weightKg);
   const change = GOAL_CHANGE[profile.goal]?.[profile.pace] ?? 0;
   const kcal = Math.round((spend * (1 + change) + adjustment) / 10) * 10;
   const protein = Math.round((profile.goal === 'cut' ? 2 : 1.8) * weightKg);
@@ -47,6 +53,11 @@ export function targets(profile, weightKg, adjustment = 0) {
     carbs = Math.max(0, (kcal - 4 * protein - 9 * fat) / 4);
   }
   return { kcal, protein, carbs: Math.round(carbs), fat: Math.round(fat) };
+}
+
+// Metas con el gasto en uso: el del Watch si se trajo, si no el estimado.
+export function goalFor(nutrition, weightKg) {
+  return targets(nutrition.profile, weightKg, nutrition.adjustment, nutrition.watch?.kcal ?? null);
 }
 
 const KEYS = ['kcal', 'protein', 'carbs', 'fat'];
