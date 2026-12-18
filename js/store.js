@@ -2,7 +2,7 @@
 import { buildSeed, uid } from './seed.js';
 import { isRecord } from './logic.js';
 import { figureKeyFor } from './figures.js';
-import { localDate } from './nutrition.js';
+import { localDate, countGrams } from './nutrition.js';
 
 const KEY = 'gym.v1';
 const OPEN_HOURS = 12;
@@ -19,7 +19,7 @@ function validate(state) {
 
 const emptyNutrition = () => ({
   profile: null, adjustment: 0, adjustedAt: null, dismissedAt: null, weighLaterOn: null,
-  foods: {}, entries: [], weights: [],
+  foods: {}, entries: [], weights: [], unitGrams: {},
 });
 
 // Ejercicios guardados sin dibujo (de antes de que existieran o de antes de que se diseñara el
@@ -120,16 +120,22 @@ export function setProfile(state, { weightKg, ...profile }, now = new Date()) {
 }
 
 // Cada registro guarda nombre y valores por 100 g del momento: lo comido no cambia si después se
-// corrige o se borra el alimento.
-export function addEntry(state, { food, grams, date }, now = new Date()) {
+// corrige o se borra el alimento. Si se contó, guarda también la unidad y la cantidad (`unit`).
+const unitOf = (unit) => ({ one: unit.one, many: unit.many, grams: unit.grams, count: unit.count });
+
+export function addEntry(state, { food, grams, date, unit = null }, now = new Date()) {
   const entry = { id: uid(), date, at: now.toISOString(), foodId: food.id, name: food.name, grams, per100: per100Of(food) };
+  if (unit) entry.unit = unitOf(unit);
   state.nutrition.entries.push(entry);
   return entry;
 }
 
-export function updateEntry(state, id, grams) {
+export function updateEntry(state, id, grams, unit = null) {
   const entry = state.nutrition.entries.find((x) => x.id === id);
-  if (entry) entry.grams = grams;
+  if (!entry) return;
+  entry.grams = grams;
+  if (unit) entry.unit = unitOf(unit);
+  else delete entry.unit;
 }
 
 export function removeEntry(state, id) {
@@ -147,10 +153,21 @@ export function removeFood(state, id) {
   delete state.nutrition.foods[id];
 }
 
-// Gramos con que empieza la regla: los últimos usados con ese alimento, o su porción si es propio.
-export function lastGramsFor(state, food) {
+// Con qué abre la pantalla de pesar: como la última vez (contado o en gramos). Sin historial, un
+// alimento que se cuenta abre en 1 unidad; si no, en gramos (null: la pantalla elige).
+// `count` null quiere decir gramos.
+export function startFor(state, food, unit) {
   const last = state.nutrition.entries.filter((x) => x.foodId === food.id).at(-1);
-  return last?.grams ?? food.portion ?? null;
+  if (last?.unit && unit) return { count: last.unit.count, grams: countGrams(last.unit.count, unit) };
+  if (last) return { count: null, grams: last.grams };
+  if (unit) return { count: 1, grams: unit.grams };
+  return { count: null, grams: food.portion ?? null };
+}
+
+// Peso de una unidad medido por la persona («mi huevo pesa 60 g»); null vuelve a la medida de la lista.
+export function setUnitGrams(state, foodId, grams) {
+  if (grams) state.nutrition.unitGrams[foodId] = grams;
+  else delete state.nutrition.unitGrams[foodId];
 }
 
 export function applyAdjustment(state, change, now = new Date()) {

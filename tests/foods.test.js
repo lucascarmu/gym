@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALIMENTOS } from '../js/alimentos.js';
-import { normalize, allFoods, searchFoods, recentFoods } from '../js/foods.js';
+import { normalize, allFoods, searchFoods, recentFoods, unitFor, countGrams, amountText } from '../js/foods.js';
 
 // Excepciones con valores correctos del USDA: el alcohol aporta 7 kcal por gramo, y el cacao en polvo
 // es un tercio fibra, que casi no aporta calorías.
@@ -92,4 +92,39 @@ test('recentFoods lists the last foods eaten, newest first, once each, with thei
 test('recentFoods skips own foods that were deleted', () => {
   const state = nutrition({ entries: [{ foodId: 'pGone', name: 'Borrado', grams: 30, at: '2026-12-16T09:00', per100: {} }] });
   assert.deepEqual(recentFoods(state, allFoods(state), 10), []);
+});
+
+test('unitFor: the USDA unit, the portion of an own food, or the weight the person set', () => {
+  const egg = ALIMENTOS.find((f) => f.name === 'Huevo duro');
+  const rice = ALIMENTOS.find((f) => f.name === 'Arroz blanco, cocido');
+  const state = nutrition({ unitGrams: {} });
+  assert.deepEqual(unitFor(state, egg), { one: 'huevo', many: 'huevos', grams: 50, base: 50 });
+  assert.equal(unitFor(state, rice), null);
+  assert.deepEqual(unitFor(state, { id: 'pX', portion: 30, mine: true }), { one: 'porción', many: 'porciones', grams: 30, base: 30 });
+  assert.equal(unitFor(state, { id: 'pY', portion: null, mine: true }), null);
+  state.unitGrams[egg.id] = 60;
+  assert.deepEqual(unitFor(state, egg), { one: 'huevo', many: 'huevos', grams: 60, base: 50 });
+  assert.equal(unitFor(nutrition(), egg).grams, 50); // estados sin unitGrams
+});
+
+test('countGrams multiplies and rounds to a tenth of a gram', () => {
+  assert.equal(countGrams(2, { grams: 50 }), 100);
+  assert.equal(countGrams(1.5, { grams: 13.5 }), 20.3);
+  assert.equal(countGrams(3, { grams: 28.7 }), 86.1);
+});
+
+test('amountText says how much was eaten', () => {
+  const unit = { one: 'huevo', many: 'huevos', grams: 50 };
+  assert.equal(amountText({ grams: 100, unit: { ...unit, count: 2 } }), '2 huevos · 100 g');
+  assert.equal(amountText({ grams: 50, unit: { ...unit, count: 1 } }), '1 huevo · 50 g');
+  assert.equal(amountText({ grams: 20.3, unit: { one: 'cucharada', many: 'cucharadas', grams: 13.5, count: 1.5 } }), '1,5 cucharadas · 20 g');
+  assert.equal(amountText({ grams: 4.2, unit: { one: 'cucharadita', many: 'cucharaditas', grams: 4.2, count: 1 } }), '1 cucharadita · 4,2 g');
+  assert.equal(amountText({ grams: 250 }), '250 g');
+});
+
+test('recentFoods also gives the last entry, to show how much it was', () => {
+  const egg = ALIMENTOS.find((f) => f.name === 'Huevo duro');
+  const last = { foodId: egg.id, name: egg.name, grams: 100, at: '2026-12-16T09:00', per100: {}, unit: { ...egg.unit, count: 2 } };
+  const recent = recentFoods(nutrition({ entries: [last] }), allFoods(nutrition()), 10);
+  assert.equal(recent[0].entry, last);
 });

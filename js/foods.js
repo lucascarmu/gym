@@ -1,5 +1,8 @@
 // Buscador de alimentos: la lista casera (js/alimentos.js) más los alimentos propios.
 import { ALIMENTOS } from './alimentos.js';
+import { countGrams } from './nutrition.js';
+
+export { countGrams };
 
 export function normalize(text) {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -31,7 +34,27 @@ export function searchFoods(foods, query, recentIds = []) {
     .map((x) => x.f);
 }
 
-// Últimos alimentos comidos, el más reciente primero, una vez cada uno, con los gramos de la última vez.
+// Unidad para contar un alimento: la de la lista (un huevo, una cucharada), la porción de uno propio,
+// o null si solo se pesa. `grams` usa el peso que la persona midió, si lo cambió; `base` es el original.
+export function unitFor(nutrition, food) {
+  const base = food.unit ?? (food.mine && food.portion ? { one: 'porción', many: 'porciones', grams: food.portion } : null);
+  if (!base) return null;
+  const own = nutrition.unitGrams?.[food.id];
+  return { one: base.one, many: base.many, grams: own ?? base.grams, base: base.grams };
+}
+
+const comma = (n) => String(n).replace('.', ',');
+const gramsText = (g) => (g < 10 ? comma(Math.round(g * 10) / 10) : Math.round(g).toLocaleString('es-AR'));
+
+// «2 huevos · 100 g», o solo «250 g» si se pesó.
+export function amountText(entry) {
+  const g = `${gramsText(entry.grams)} g`;
+  if (!entry.unit) return g;
+  const { count, one, many } = entry.unit;
+  return `${comma(count)} ${count === 1 ? one : many} · ${g}`;
+}
+
+// Últimos alimentos comidos, el más reciente primero, una vez cada uno, con los gramos y el registro de la última vez.
 export function recentFoods(nutrition, foods, limit = 12) {
   const byId = new Map(foods.map((f) => [f.id, f]));
   const seen = new Set();
@@ -41,7 +64,7 @@ export function recentFoods(nutrition, foods, limit = 12) {
     if (seen.has(entry.foodId)) continue;
     seen.add(entry.foodId);
     const food = byId.get(entry.foodId);
-    if (food) out.push({ food, grams: entry.grams });
+    if (food) out.push({ food, grams: entry.grams, entry });
     if (out.length >= limit) break;
   }
   return out;

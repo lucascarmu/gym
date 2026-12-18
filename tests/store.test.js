@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSeed } from '../js/seed.js';
 import {
   load, save, exportJSON, importJSON, openSessionFor, addSet, removeSet, finishSession, removeExerciseFromSession,
-  setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, lastGramsFor,
+  setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, startFor, setUnitGrams,
   applyAdjustment, dismissSuggestion, weighLater,
 } from '../js/store.js';
 
@@ -170,13 +170,45 @@ test('updateEntry changes the grams and removeEntry deletes it', () => {
   assert.equal(state.nutrition.entries.length, 0);
 });
 
-test('lastGramsFor remembers the last amount, or the portion of an own food', () => {
+test('startFor opens in grams with the last amount, or the default for a new food', () => {
   const state = load(fakeStorage());
-  assert.equal(lastGramsFor(state, rice), null);
+  assert.deepEqual(startFor(state, rice, null), { count: null, grams: null });
   addEntry(state, { food: rice, grams: 180, date: '2026-12-16' }, at(16));
   addEntry(state, { food: rice, grams: 220, date: '2026-12-17' }, at(17));
-  assert.equal(lastGramsFor(state, rice), 220);
-  assert.equal(lastGramsFor(state, { id: 'x', portion: 30 }), 30);
+  assert.deepEqual(startFor(state, rice, null), { count: null, grams: 220 });
+});
+
+const egg = { id: 'uEgg', name: 'Huevo duro', kcal: 155, protein: 12.6, carbs: 1.1, fat: 10.6, unit: { one: 'huevo', many: 'huevos', grams: 50 } };
+
+test('startFor opens a countable food in units: 1 the first time, then the last count', () => {
+  const state = load(fakeStorage());
+  assert.deepEqual(startFor(state, egg, egg.unit), { count: 1, grams: 50 });
+  addEntry(state, { food: egg, grams: 100, date: '2026-12-17', unit: { ...egg.unit, count: 2 } }, at(17));
+  assert.deepEqual(startFor(state, egg, egg.unit), { count: 2, grams: 100 });
+  assert.deepEqual(startFor(state, egg, { ...egg.unit, grams: 60 }), { count: 2, grams: 120 });
+  addEntry(state, { food: egg, grams: 75, date: '2026-12-18' }, at(18));
+  assert.deepEqual(startFor(state, egg, egg.unit), { count: null, grams: 75 });
+});
+
+test('an entry counted in units keeps the unit of that moment; updateEntry can switch it', () => {
+  const state = load(fakeStorage());
+  const entry = addEntry(state, { food: egg, grams: 100, date: '2026-12-17', unit: { ...egg.unit, count: 2 } }, at(17));
+  assert.deepEqual(entry.unit, { one: 'huevo', many: 'huevos', grams: 50, count: 2 });
+  assert.equal(entry.grams, 100);
+  updateEntry(state, entry.id, 150, { ...egg.unit, count: 3 });
+  assert.deepEqual([entry.grams, entry.unit.count], [150, 3]);
+  updateEntry(state, entry.id, 140);
+  assert.equal(entry.grams, 140);
+  assert.equal('unit' in entry, false);
+});
+
+test('setUnitGrams stores the weight of one unit for a food, and null forgets it', () => {
+  const state = load(fakeStorage());
+  assert.deepEqual(state.nutrition.unitGrams, {});
+  setUnitGrams(state, 'uEgg', 60);
+  assert.deepEqual(state.nutrition.unitGrams, { uEgg: 60 });
+  setUnitGrams(state, 'uEgg', null);
+  assert.deepEqual(state.nutrition.unitGrams, {});
 });
 
 test('applyAdjustment adds up and remembers when; dismiss and weigh later are remembered', () => {

@@ -51,6 +51,11 @@ export function targets(profile, weightKg, adjustment = 0) {
 
 const KEYS = ['kcal', 'protein', 'carbs', 'fat'];
 
+// Gramos de una cantidad contada (2 huevos de 50 g = 100 g), a la décima de gramo.
+export function countGrams(count, unit) {
+  return Math.round(count * unit.grams * 10) / 10;
+}
+
 export function macrosFor(per100, grams) {
   return Object.fromEntries(KEYS.map((k) => [k, (per100[k] * grams) / 100]));
 }
