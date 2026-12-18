@@ -1,18 +1,25 @@
-// Cargar comida: buscar el alimento, pesarlo con la regla y guardar. También crear y corregir alimentos propios.
-import { macrosFor, per100From } from '../nutrition.js';
-import { addEntry, updateEntry, removeEntry, saveFood, removeFood, lastGramsFor } from '../store.js';
-import { allFoods, searchFoods, recentFoods } from '../foods.js';
+// Cargar comida: buscar el alimento, pesarlo con la regla o contarlo (2 huevos) y guardar. También crear y
+// corregir alimentos propios.
+import { macrosFor, per100From, countGrams } from '../nutrition.js';
+import { addEntry, updateEntry, removeEntry, saveFood, removeFood, startFor, setUnitGrams } from '../store.js';
+import { allFoods, searchFoods, recentFoods, unitFor, amountText } from '../foods.js';
 import { createPicker } from '../picker.js';
 import { esc, icon, haptic, toast, confirmSheet } from '../ui.js';
 import { openPanel } from './panel.js';
 
 const GRAMS = Array.from({ length: 1001 }, (_, i) => i);
+const COUNTS = Array.from({ length: 100 }, (_, i) => (i + 1) / 2); // de media unidad: 0,5 a 50
+const UNIT_GRAMS = Array.from({ length: 1200 }, (_, i) => (i + 1) / 2); // peso de una unidad: 0,5 a 600 g
 const fmt = (n) => Math.round(n).toLocaleString('es-AR');
 const dec = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+const comma = (n) => String(n).replace('.', ',');
+const grams1 = (g) => (g < 10 ? dec(g) : fmt(g)); // 4,2 g pero 100 g
+const named = (unit, count) => (count === 1 ? unit.one : unit.many);
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
-function foodRow(food, grams) {
-  const meta = grams ? `${fmt(grams)} g la última vez` : `${fmt(food.kcal)} kcal cada 100 g`;
+function foodRow(food, last) {
+  const meta = last ? `${amountText(last)} la última vez` : `${fmt(food.kcal)} kcal cada 100 g`;
   return `<button class="row" data-food="${esc(food.id)}">
     <span class="row-main"><span class="row-name">${esc(food.name)}</span><span class="row-meta">${meta}</span></span>
     ${food.mine ? '<span class="tag">tuyo</span>' : ''}${icon.chevron}</button>`;
@@ -24,10 +31,12 @@ export function openAddFood(ctx, { date }) {
   search(ctx, panel, date, '');
 }
 
-// Abre un registro ya guardado para cambiar los gramos o borrarlo.
+// Abre un registro ya guardado para cambiar la cantidad o borrarlo. Los valores son los del registro;
+// del alimento actual solo se toma la unidad, para poder pasar de gramos a contar.
 export function openEntry(ctx, entry) {
   const panel = openPanel({ accent: 'var(--green)', onClose: () => ctx.render() });
-  const food = { id: entry.foodId, name: entry.name, ...entry.per100 };
+  const current = allFoods(ctx.state.nutrition).find((f) => f.id === entry.foodId);
+  const food = { ...current, id: entry.foodId, name: entry.name, ...entry.per100 };
   weigh(ctx, panel, { food, date: entry.date, entry });
 }
 
@@ -36,7 +45,7 @@ function search(ctx, panel, date, query) {
   const foods = allFoods(state.nutrition);
   const recent = recentFoods(state.nutrition, foods, 12);
   const recentIds = recent.map((x) => x.food.id);
-  const lastGrams = new Map(recent.map((x) => [x.food.id, x.grams]));
+  const lastEntry = new Map(recent.map((x) => [x.food.id, x.entry]));
 
   panel.root.innerHTML = `<div class="pn-top">
       <button class="close" aria-label="Cerrar">${icon.close}</button>
@@ -54,12 +63,12 @@ function search(ctx, panel, date, query) {
       <span class="row-meta">Un producto de marca, copiando su etiqueta</span></span></button>`;
     if (!q) {
       results.innerHTML = recent.length
-        ? `<h2 class="section-title">Lo último que comiste</h2><div class="rows">${recent.map((x) => foodRow(x.food, x.grams)).join('')}</div>
+        ? `<h2 class="section-title">Lo último que comiste</h2><div class="rows">${recent.map((x) => foodRow(x.food, x.entry)).join('')}</div>
            <div class="rows fd-create">${create}</div>`
         : `<p class="note">Escribí el nombre: «pollo», «arroz coc», «banana». Hay más de 200 alimentos caseros, crudos y cocidos.</p>
            <div class="rows fd-create">${create}</div>`;
     } else {
-      results.innerHTML = `${found.length ? `<div class="rows">${found.map((f) => foodRow(f, lastGrams.get(f.id))).join('')}</div>`
+      results.innerHTML = `${found.length ? `<div class="rows">${found.map((f) => foodRow(f, lastEntry.get(f.id))).join('')}</div>`
         : '<p class="note">No está en la lista. Si es un producto, crealo copiando su etiqueta.</p>'}
         <div class="rows fd-create">${create}</div>`;
     }
@@ -77,11 +86,20 @@ function search(ctx, panel, date, query) {
   if (!query) input.focus();
 }
 
+// Pantalla de cantidad: en gramos con la regla, o contando (2 huevos) si el alimento tiene unidad.
 function weigh(ctx, panel, { food, date, entry = null, query = '' }) {
   const { state } = ctx;
   const own = state.nutrition.foods[food.id];
-  let grams = entry?.grams ?? lastGramsFor(state, { ...food, portion: own?.portion ?? null }) ?? 100;
-  grams = Math.min(1000, Math.max(1, Math.round(grams)));
+  const current = unitFor(state.nutrition, food);
+  // Un registro contado se edita con la medida que tenía, para que no cambie solo.
+  let unit = entry?.unit
+    ? { one: entry.unit.one, many: entry.unit.many, grams: entry.unit.grams, base: current?.base ?? entry.unit.grams }
+    : current;
+  const start = entry ? { count: entry.unit?.count ?? null, grams: entry.grams } : startFor(state, food, unit);
+  let counting = start.count !== null;
+  let count = start.count ?? 1;
+  let grams = Math.min(1000, Math.max(1, Math.round(start.grams ?? 100)));
+  const total = () => (counting ? countGrams(count, unit) : grams);
 
   panel.root.innerHTML = `<div class="pn-top">
       ${entry ? `<button class="close" aria-label="Cerrar">${icon.close}</button>` : `<button class="close" data-back aria-label="Volver al buscador">${icon.back}</button>`}
@@ -89,10 +107,11 @@ function weigh(ctx, panel, { food, date, entry = null, query = '' }) {
     <div class="pn-body fd-weigh">
       <h2 class="ex-name">${esc(food.name)}</h2>
       <p class="ex-count">${own ? 'Tuyo. ' : ''}${fmt(food.kcal)} kcal cada 100 g${own?.portion ? `. Porción: ${fmt(own.portion)} g` : ''}</p>
+      ${unit ? `<div class="switch fd-mode" role="group" aria-label="Cargar en">
+        <button type="button" data-mode="grams">Gramos</button>
+        <button type="button" data-mode="units">${esc(capital(unit.many))}</button></div>` : ''}
       <div class="dials">
-        <div class="readout"><span class="big" data-g></span><span class="unit">g</span></div>
-        <div data-picker></div>
-        <p class="caption">Mové la regla hasta lo que marca tu balanza</p>
+        <div data-dial></div>
         <div class="fd-live">
           <div><b data-k="kcal"></b><span>kcal</span></div>
           <div style="--accent:var(--red)"><b data-k="protein"></b><span>proteína</span></div>
@@ -107,28 +126,80 @@ function weigh(ctx, panel, { food, date, entry = null, query = '' }) {
       </div>
     </div>`;
 
-  // Referencias tomadas ahora: si la regla sigue deslizándose después de cambiar de pantalla, no falla.
-  const out = panel.root.querySelector('[data-g]');
+  const dial = panel.root.querySelector('[data-dial]');
   const cells = Object.fromEntries(['kcal', 'protein', 'carbs', 'fat'].map((k) => [k, panel.root.querySelector(`[data-k="${k}"]`)]));
-  const live = (g) => {
-    out.textContent = fmt(g);
+  let refs = {}; // números de la pantalla actual, tomados al armarla: la regla puede seguir deslizándose después
+
+  const live = () => {
+    const g = total();
+    if (counting) {
+      refs.big.textContent = comma(count);
+      refs.name.textContent = named(unit, count);
+      refs.total.textContent = `= ${grams1(g)} g`;
+      refs.each.textContent = `1 ${unit.one} = ${grams1(unit.grams)} g`;
+    } else {
+      refs.big.textContent = fmt(g);
+    }
     const m = macrosFor(food, g);
     for (const [k, cell] of Object.entries(cells)) cell.textContent = k === 'kcal' ? fmt(m[k]) : dec(m[k]);
   };
-  const picker = createPicker({ values: GRAMS, variant: 'ruler', label: 'Gramos', onChange: (v) => { grams = v; live(v); } });
-  panel.root.querySelector('[data-picker]').append(picker.el);
-  live(grams);
-  picker.setValue(grams);
+
+  function showDial() {
+    panel.root.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'units') === counting)));
+    if (counting) {
+      dial.innerHTML = `<div class="readout"><span class="big" data-big></span><span class="unit" data-name></span></div>
+        <div data-picker></div>
+        <p class="caption fd-each"><span data-total></span> · <span data-each></span> <button type="button" data-unit>Cambiar</button></p>`;
+    } else {
+      dial.innerHTML = `<div class="readout"><span class="big" data-big></span><span class="unit">g</span></div>
+        <div data-picker></div>
+        <p class="caption">Mové la regla hasta lo que marca tu balanza</p>`;
+    }
+    refs = {
+      big: dial.querySelector('[data-big]'), name: dial.querySelector('[data-name]'),
+      total: dial.querySelector('[data-total]'), each: dial.querySelector('[data-each]'),
+    };
+    const mine = refs; // si la regla de la pantalla anterior sigue moviéndose, no toca esta
+    const picker = counting
+      ? createPicker({ values: COUNTS, variant: 'numbers', format: comma, label: `Cantidad de ${unit.many}`, onChange: (v) => { if (refs !== mine) return; count = v; live(); } })
+      : createPicker({ values: GRAMS, variant: 'ruler', label: 'Gramos', onChange: (v) => { if (refs !== mine) return; grams = v; live(); } });
+    dial.querySelector('[data-picker]').append(picker.el);
+    live();
+    picker.setValue(counting ? count : grams);
+    dial.querySelector('[data-unit]')?.addEventListener('click', async () => {
+      const chosen = await unitSheet(unit);
+      if (chosen === null) return;
+      unit = { ...unit, grams: chosen };
+      setUnitGrams(state, food.id, chosen === unit.base ? null : chosen);
+      ctx.save();
+      live();
+      toast(`1 ${unit.one} = ${grams1(chosen)} g`);
+    });
+  }
+
+  panel.root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    const toUnits = b.dataset.mode === 'units';
+    if (toUnits === counting) return;
+    // Al cambiar, se mantiene más o menos la misma cantidad: 100 g de huevo pasan a 2 huevos.
+    if (toUnits) count = Math.min(50, Math.max(0.5, Math.round((grams / unit.grams) * 2) / 2));
+    else grams = Math.min(1000, Math.max(1, Math.round(countGrams(count, unit))));
+    counting = toUnits;
+    haptic();
+    showDial();
+  }));
+  showDial();
 
   panel.root.querySelector('.close').addEventListener('click', () => (entry ? panel.close() : search(ctx, panel, date, query)));
   panel.root.querySelector('[data-save]').addEventListener('click', () => {
-    if (grams < 1) { toast('Mové la regla hasta los gramos que comiste.', 'error'); return; }
-    if (entry) updateEntry(state, entry.id, grams);
-    else addEntry(state, { food, grams, date }, new Date());
+    if (!counting && grams < 1) { toast('Mové la regla hasta los gramos que comiste.', 'error'); return; }
+    const g = total();
+    const counted = counting ? { ...unit, count } : null;
+    if (entry) updateEntry(state, entry.id, g, counted);
+    else addEntry(state, { food, grams: g, date, unit: counted }, new Date());
     ctx.save();
     haptic();
     panel.close();
-    toast(entry ? 'Cambios guardados' : `${food.name}: ${fmt(macrosFor(food, grams).kcal)} kcal`);
+    toast(entry ? 'Cambios guardados' : `${food.name}: ${fmt(macrosFor(food, g).kcal)} kcal`);
   });
   panel.root.querySelector('[data-delete]')?.addEventListener('click', async () => {
     const ok = await confirmSheet({ title: `¿Borrar ${entry.name} de la lista?`, action: 'Borrar' });
@@ -138,6 +209,37 @@ function weigh(ctx, panel, { food, date, entry = null, query = '' }) {
     panel.close();
   });
   panel.root.querySelector('[data-edit]')?.addEventListener('click', () => editFood(ctx, panel, { date, id: food.id, query }));
+}
+
+// Hoja para pesar una unidad propia («mi huevo pesa 60 g»). Devuelve los gramos, o null si se cancela.
+function unitSheet(unit) {
+  return new Promise((resolve) => {
+    let value = Math.min(600, Math.max(0.5, Math.round(unit.grams * 2) / 2));
+    let moved = false; // sin mover la regla se guarda la medida tal cual (28,7 g no pasa a 28,5)
+    const changed = unit.grams !== unit.base;
+    const back = document.createElement('div');
+    back.className = 'sheet-back';
+    back.style.setProperty('--accent', 'var(--green)');
+    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">
+      <p>¿Cuánto pesa 1 ${esc(unit.one)}?</p>
+      <p class="msg">Pesá uno en tu balanza. Queda guardado para este alimento.</p>
+      <div class="readout"><span class="big fd-sheet-big" data-out>${grams1(value)}</span><span class="unit">g</span></div>
+      <div data-picker></div>
+      <button class="primary" data-ok>Guardar</button>
+      ${changed ? `<button data-reset>Volver a ${grams1(unit.base)} g</button>` : ''}
+      <button data-cancel>Cancelar</button></div>`;
+    const out = back.querySelector('[data-out]');
+    const picker = createPicker({ values: UNIT_GRAMS, step: 0.5, variant: 'ruler', format: comma, isMajor: (v) => v % 5 === 0, label: `Gramos de 1 ${unit.one}`, onChange: (v) => { value = v; moved = true; out.textContent = grams1(v); } });
+    back.querySelector('[data-picker]').append(picker.el);
+    const done = (v) => { back.remove(); resolve(v); };
+    back.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ok]')) done(moved ? value : unit.grams);
+      else if (e.target.closest('[data-reset]')) done(unit.base);
+      else if (e.target.closest('[data-cancel]') || e.target === back) done(null);
+    });
+    document.body.append(back);
+    picker.setValue(value);
+  });
 }
 
 // Formulario de alimento propio: valores de la etiqueta por 100 g o por porción.

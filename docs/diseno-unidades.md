@@ -45,3 +45,11 @@ cucharadas, scoops. Se carga «2 huevos» en vez de buscar la balanza.
    `addEntry`/`updateEntry` con `unit`, `amountText(entry)`. Tests primero.
 3. Pantalla de pesar con interruptor, discos y «Cambiar»; lista del día y recientes con el texto nuevo.
 4. Prueba en el navegador con tamaño iPhone, revisión y commit en la rama `unidades`.
+
+## Cambios al construirlo
+
+- 100 alimentos se cuentan. Las medidas salen del USDA salvo la rebanada de pan lactal (25 g), porque
+  la tabla repite «slice» con dos pesos.
+- La hoja de «Cambiar» marca la regla cada 5 g (55, 60, 65) y, si no se mueve la regla, deja la medida
+  tal cual.
+- Las hojas de abajo ya no se ensanchan con la regla adentro: el texto quedaba cortado a los costados.

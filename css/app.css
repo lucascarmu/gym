@@ -197,7 +197,7 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .sheet {
   width: 100%; max-width: 560px; margin: 0 auto;
   padding: 24px 20px calc(var(--bottom) + 16px); background: var(--steel);
-  border-radius: 28px 28px 0 0; display: grid; gap: 10px; animation: rise .28s cubic-bezier(.2, .8, .2, 1);
+  border-radius: 28px 28px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; animation: rise .28s cubic-bezier(.2, .8, .2, 1);
 }
 .sheet p { text-align: center; font-weight: 600; margin-bottom: 8px; }
 .sheet .msg { font-weight: 400; color: var(--dust); margin-top: -8px; }
@@ -375,6 +375,8 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .fd-label { display: grid; gap: 6px; color: var(--dust); font-size: 14px; font-weight: 600; margin-bottom: 14px; }
 .fd-label[hidden] { display: none; }
 .fd-form .switch { margin: 0 0 14px; }
+.fd-mode { margin: 14px 0 4px; }
+.fd-each button { color: var(--accent); font-weight: 650; padding: 10px 4px; }
 .fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .fd-error { color: var(--red); font-size: 15px; font-weight: 600; min-height: 22px; margin-bottom: 8px; }
 .st-answer.st-low { justify-content: flex-end; }

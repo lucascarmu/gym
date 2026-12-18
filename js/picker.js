@@ -1,9 +1,11 @@
 // Selector deslizante horizontal: una regla (peso) o una tira de números (reps).
 // Usa el scroll nativo con "snap", así se siente como en cualquier app de iPhone.
 
-export function createPicker({ values, value, variant = 'ruler', step = 1, format = String, label = '', onChange }) {
+// `isMajor(valor, índice)` elige qué rayas llevan número; por defecto, una cada 2, 4 o 5 según el paso.
+export function createPicker({ values, value, variant = 'ruler', step = 1, format = String, label = '', isMajor = null, onChange }) {
   const width = variant === 'numbers' ? 56 : step >= 5 ? 20 : 14;
   const majorEvery = step >= 5 ? 2 : step >= 2.5 ? 4 : 5;
+  const markMajor = isMajor ?? ((v, i) => i % majorEvery === 0);
 
   const el = document.createElement('div');
   el.className = `picker ${variant}`;
@@ -11,7 +13,7 @@ export function createPicker({ values, value, variant = 'ruler', step = 1, forma
 
   const items = values.map((v, i) => {
     if (variant === 'numbers') return `<span class="num" data-i="${i}">${format(v)}</span>`;
-    const major = i % majorEvery === 0;
+    const major = markMajor(v, i);
     return `<span class="tick${major ? ' major' : ''}">${major ? `<b>${format(v)}</b>` : ''}</span>`;
   }).join('');
   el.innerHTML = `<div class="track" tabindex="0" role="slider" aria-label="${label}"><i class="pad"></i>${items}<i class="pad"></i></div>`;

@@ -11,11 +11,14 @@ internet y guarda todo en el teléfono.
 ## Comida
 La pestaña **Comida** empieza con un estudio de nueve preguntas que calcula calorías y macros por día.
 Después se carga lo que se come buscando el alimento y moviendo la regla hasta los gramos de la balanza.
+Lo que se come contado (huevos, frutas, rebanadas, cucharadas, scoops) también se carga por unidades;
+«Cambiar» guarda cuánto pesa una unidad tuya si no coincide con la tabla.
 Los productos de marca se agregan con **Crear alimento**, copiando la etiqueta (por 100 g o por porción).
 
 La lista de alimentos sale de la tabla pública del USDA (FoodData Central, SR Legacy, dominio público).
 Para regenerarla después de cambiar `tools/alimentos-lista.mjs`, bajá el CSV de
-https://fdc.nal.usda.gov/download-datasets (archivo `FoodData_Central_sr_legacy_food_csv_2018-04.zip`),
+https://fdc.nal.usda.gov/download-datasets (archivo `FoodData_Central_sr_legacy_food_csv_2018-04.zip`; usa también sus porciones para el peso de
+una unidad),
 descomprimilo y corré:
 ```bash
 npm run alimentos -- <carpeta descomprimida>

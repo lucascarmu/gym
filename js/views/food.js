@@ -6,6 +6,7 @@ import { formatWeight } from '../logic.js';
 import { esc, icon, haptic, toast } from '../ui.js';
 import { openStudy } from './study.js';
 import { openAddFood, openEntry } from './food-add.js';
+import { amountText } from '../foods.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('es-AR');
 const pct = (n) => String(Math.round(Math.abs(n) * 10) / 10).replace('.', ',');
@@ -154,10 +155,10 @@ export function renderFood(root, ctx) {
     <div class="rows">${entries.map((e) => {
       const m = macrosFor(e.per100, e.grams);
       return `<button class="row" data-entry="${e.id}"><span class="row-main"><span class="row-name">${esc(e.name)}</span>
-        <span class="row-meta">${fmt(e.grams)} g, ${fmt(m.protein)} g de proteína</span></span>
+        <span class="row-meta">${amountText(e)}, ${fmt(m.protein)} g de proteína</span></span>
         <span class="fd-kcal">${fmt(m.kcal)}</span></button>`;
     }).join('')}</div>
-    <p class="note">Tocá un alimento para cambiar los gramos o borrarlo.</p>` : ''}
+    <p class="note">Tocá un alimento para cambiar la cantidad o borrarlo.</p>` : ''}
   </div>`;
 
   root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => {
