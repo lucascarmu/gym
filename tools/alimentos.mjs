@@ -1,6 +1,6 @@
 // Genera js/alimentos.js: valores por 100 g de cada alimento de tools/alimentos-lista.mjs, tomados
-// de la tabla pública del USDA (SR Legacy, dominio público).
-// Uso: npm run alimentos -- <carpeta con food.csv y food_nutrient.csv>
+// de la tabla pública del USDA (SR Legacy, dominio público), y el peso de una unidad para lo que se cuenta.
+// Uso: npm run alimentos -- <carpeta con food.csv, food_nutrient.csv, food_portion.csv y measure_unit.csv>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LISTA } from './alimentos-lista.mjs';
@@ -48,18 +48,42 @@ for (const [, fdc, nutrient, amount] of rows(readFileSync(join(dir, 'food_nutrie
   if (key && wanted.has(fdc)) wanted.get(fdc)[key] = Math.round(Number(amount) * 10) / 10;
 }
 
+// Porciones del USDA de los alimentos que se cuentan: «1 large = 50 g», «2 tbsp = 32 g».
+const unitNames = new Map([...rows(readFileSync(join(dir, 'measure_unit.csv'), 'utf8'))].map(([id, name]) => [id, name]));
+const portions = new Map();
+for (const [, fdc, , amount, unitId, description, modifier, grams] of rows(readFileSync(join(dir, 'food_portion.csv'), 'utf8'))) {
+  if (!wanted.has(fdc)) continue;
+  const unit = unitNames.get(unitId);
+  const label = [unit === 'undetermined' ? '' : unit, description, modifier].filter(Boolean).join(' ');
+  if (!portions.has(fdc)) portions.set(fdc, []);
+  portions.get(fdc).push({ label, grams: Number(grams) / Number(amount) });
+}
+
+function unitOf(x, id) {
+  if (!x.unit) return undefined;
+  const [one, many, portion] = x.unit;
+  if (typeof portion === 'number') return { one, many, grams: portion };
+  const found = (portions.get(id) ?? []).filter((p) => p.label === portion);
+  if (found.length !== 1) {
+    const all = (portions.get(id) ?? []).map((p) => `    ${p.label}`).join('\n');
+    throw new Error(`${x.name}: la porción «${portion}» aparece ${found.length} veces en el USDA. Hay:\n${all}`);
+  }
+  return { one, many, grams: Math.round(found[0].grams * 10) / 10 };
+}
+
 const foods = LISTA.map((x) => {
   const id = idByDescription.get(x.usda);
   const v = wanted.get(id);
   for (const key of Object.values(NUTRIENTS)) {
     if (v[key] === undefined) throw new Error(`${x.name}: falta ${key} en el USDA`);
   }
-  return { id: `u${id}`, name: x.name, group: x.group, ...v };
+  const unit = unitOf(x, id);
+  return { id: `u${id}`, name: x.name, group: x.group, ...v, ...(unit && { unit }) };
 });
 
 const out = `// Generado por tools/alimentos.mjs a partir de tools/alimentos-lista.mjs y la tabla pública del
 // USDA (FoodData Central, SR Legacy, dominio público). No editar a mano: npm run alimentos.
-// Valores por 100 g: kcal, proteína, carbohidratos y grasas (g).
+// Valores por 100 g: kcal, proteína, carbohidratos y grasas (g). unit: cuánto pesa una unidad, si se cuenta.
 export const ALIMENTOS = [
 ${foods.map((f) => `  ${JSON.stringify(f)},`).join('\n')}
 ];

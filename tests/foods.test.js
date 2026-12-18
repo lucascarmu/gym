@@ -14,6 +14,20 @@ test('every food has a unique name and an id', () => {
   assert.ok(ALIMENTOS.length >= 200);
 });
 
+test('countable foods carry a unit taken from the USDA portions', () => {
+  const unitOf = (name) => ALIMENTOS.find((f) => f.name === name).unit;
+  assert.deepEqual(unitOf('Huevo duro'), { one: 'huevo', many: 'huevos', grams: 50 });
+  assert.deepEqual(unitOf('Banana'), { one: 'banana', many: 'bananas', grams: 118 });
+  assert.deepEqual(unitOf('Pasta de maní'), { one: 'cucharada', many: 'cucharadas', grams: 16 });
+  assert.equal(unitOf('Proteína de suero (whey)').grams, 28.7);
+  assert.equal(unitOf('Arroz blanco, cocido'), undefined);
+  const counted = ALIMENTOS.filter((f) => f.unit);
+  assert.ok(counted.length >= 60);
+  for (const f of counted) {
+    assert.ok(f.unit.one && f.unit.many && f.unit.grams > 0 && f.unit.grams < 1000, f.name);
+  }
+});
+
 test('calories agree with protein, carbs and fat', () => {
   for (const f of ALIMENTOS) {
     if (OUTSIDE_THE_RULE.has(f.name)) continue;
