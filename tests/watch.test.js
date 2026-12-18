@@ -33,3 +33,9 @@ test('parseWatch rejects averages outside 1.200–6.000 kcal', () => {
   assert.deepEqual(parseWatch('gym-watch activa=30000 reposo=13000 dias=7'), { error: 'range', kcal: 6143 });
   assert.deepEqual(parseWatch('gym-watch activa=0 reposo=8400 dias=7'), { kcal: 1200, days: 7 });
 });
+
+test('parseWatch reads decimals the shortcut did not round', () => {
+  assert.deepEqual(parseWatch('gym-watch activa=8.511,6 reposo=25.200,45 dias=14'), { kcal: 2408, days: 14 });
+  assert.deepEqual(parseWatch('gym-watch activa=8511.6 reposo=25200.45 dias=14'), { kcal: 2408, days: 14 });
+  assert.deepEqual(parseWatch('gym-watch activa=8,511.6 reposo=25,200.45 dias=14'), { kcal: 2408, days: 14 });
+});

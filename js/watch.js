@@ -5,10 +5,15 @@ const MIN_DAYS = 7;
 const MIN_KCAL = 1200;
 const MAX_KCAL = 6000;
 
-// El iPhone en español puede escribir 8.512, 8,512 o 8 512: se quedan solo los dígitos.
+// El iPhone en español puede escribir 8.512, 8,512 o 8 512: los separadores de miles se ignoran.
+// Un separador seguido de 1 o 2 dígitos al final es la coma decimal (25.200,45 o 25200.45).
 function number(text, key) {
   const match = text.match(new RegExp(`${key}\\s*=\\s*(\\d[\\d.,\\s\\u00a0\\u202f]*)`, 'i'));
-  return match ? Number(match[1].replace(/\D/g, '')) : null;
+  if (!match) return null;
+  const raw = match[1].replace(/[\s  ]/g, '');
+  const decimal = raw.match(/^(.*\d)[.,](\d{1,2})$/);
+  const whole = (decimal ? decimal[1] : raw).replace(/\D/g, '');
+  return Number(decimal ? `${whole}.${decimal[2]}` : whole);
 }
 
 export function parseWatch(text) {
