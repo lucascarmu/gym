@@ -19,7 +19,7 @@ function validate(state) {
 
 const emptyNutrition = () => ({
   profile: null, adjustment: 0, adjustedAt: null, dismissedAt: null, weighLaterOn: null,
-  foods: {}, entries: [], weights: [], unitGrams: {},
+  foods: {}, entries: [], weights: [], unitGrams: {}, meals: {},
 });
 
 // Ejercicios guardados sin dibujo (de antes de que existieran o de antes de que se diseñara el
@@ -123,9 +123,10 @@ export function setProfile(state, { weightKg, ...profile }, now = new Date()) {
 // corrige o se borra el alimento. Si se contó, guarda también la unidad y la cantidad (`unit`).
 const unitOf = (unit) => ({ one: unit.one, many: unit.many, grams: unit.grams, count: unit.count });
 
-export function addEntry(state, { food, grams, date, unit = null }, now = new Date()) {
+export function addEntry(state, { food, grams, date, unit = null, meal = null }, now = new Date()) {
   const entry = { id: uid(), date, at: now.toISOString(), foodId: food.id, name: food.name, grams, per100: per100Of(food) };
   if (unit) entry.unit = unitOf(unit);
+  if (meal) entry.meal = { id: meal.id, name: meal.name, group: meal.group };
   state.nutrition.entries.push(entry);
   return entry;
 }
@@ -151,6 +152,32 @@ export function saveFood(state, { id, name, portion = null, ...values }) {
 
 export function removeFood(state, id) {
   delete state.nutrition.foods[id];
+}
+
+// Comidas guardadas («Desayuno»): cada alimento con su cantidad y los valores que tenía al guardarla.
+// `items` llegan como en la pantalla: { food, grams, unit } (unit con count, o null si se pesó).
+export function saveMeal(state, { id, name, items }) {
+  const key = id ?? `m${uid()}`;
+  state.nutrition.meals[key] = {
+    name,
+    items: items.map(({ food, grams, unit }) => ({ foodId: food.id, name: food.name, per100: per100Of(food), grams, unit: unit ? unitOf(unit) : null })),
+  };
+  return key;
+}
+
+export function removeMeal(state, id) {
+  delete state.nutrition.meals[id];
+}
+
+// Carga una comida en el día: un registro por alimento, todos con la marca de la comida y un grupo
+// propio (dos desayunos el mismo día quedan separados).
+export function logMeal(state, { meal, items, date }, now = new Date()) {
+  const group = uid();
+  return items.map(({ food, grams, unit }) => addEntry(state, { food, grams, date, unit, meal: { id: meal.id, name: meal.name, group } }, now));
+}
+
+export function removeGroup(state, group) {
+  state.nutrition.entries = state.nutrition.entries.filter((x) => x.meal?.group !== group);
 }
 
 // Con qué abre la pantalla de pesar: como la última vez (contado o en gramos). Sin historial, un

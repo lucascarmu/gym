@@ -69,3 +69,57 @@ export function recentFoods(nutrition, foods, limit = 12) {
   }
   return out;
 }
+
+// ---------- Comidas guardadas ----------
+
+// Lista para la pantalla de una comida: cada alimento con sus valores actuales (si se borró, los
+// guardados) y la cantidad de la comida.
+export function mealDraft(nutrition, meal) {
+  const byId = new Map(allFoods(nutrition).map((f) => [f.id, f]));
+  return meal.items.map((item) => ({
+    food: byId.get(item.foodId) ?? { id: item.foodId, name: item.name, ...item.per100 },
+    grams: item.grams,
+    unit: item.unit,
+  }));
+}
+
+export function draftTotals(items) {
+  const total = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const { food, grams } of items) {
+    for (const k of Object.keys(total)) total[k] += (food[k] * grams) / 100;
+  }
+  return total;
+}
+
+const half = (n) => {
+  const whole = Math.floor(n);
+  return n % 1 ? `${whole || ''}½` : String(n);
+};
+const shortName = (name) => name.split(/[ ,(]/)[0].toLowerCase();
+
+// «4 huevos, ½ palta, 40 g de queso, 1 taza de café».
+export function mealSummary(items) {
+  return items.map(({ food, grams, unit }) => {
+    if (!unit) return `${gramsText(grams)} g de ${shortName(food.name)}`;
+    const word = unit.count <= 1 ? unit.one : unit.many;
+    const said = normalize(food.name).includes(normalize(unit.one));
+    return `${half(unit.count)} ${word}${said ? '' : ` de ${shortName(food.name)}`}`;
+  }).join(', ');
+}
+
+// Renglones del día: un alimento suelto o una comida cargada junta, en el orden en que se comieron.
+export function dayRows(entries) {
+  const rows = [];
+  const groups = new Map();
+  for (const entry of [...entries].sort((a, b) => a.at.localeCompare(b.at))) {
+    const g = entry.meal?.group;
+    if (!g) { rows.push({ entry }); continue; }
+    if (!groups.has(g)) {
+      const row = { group: g, id: entry.meal.id, name: entry.meal.name, entries: [] };
+      groups.set(g, row);
+      rows.push(row);
+    }
+    groups.get(g).entries.push(entry);
+  }
+  return rows;
+}

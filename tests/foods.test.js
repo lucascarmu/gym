@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALIMENTOS } from '../js/alimentos.js';
 import { macrosFor } from '../js/nutrition.js';
-import { normalize, allFoods, searchFoods, recentFoods, unitFor, countGrams, amountText } from '../js/foods.js';
+import { normalize, allFoods, searchFoods, recentFoods, unitFor, countGrams, amountText, mealDraft, mealSummary, draftTotals, dayRows } from '../js/foods.js';
 
 // Excepciones con valores correctos del USDA: el alcohol aporta 7 kcal por gramo, y el cacao en polvo
 // es un tercio fibra, que casi no aporta calorías.
@@ -139,4 +139,39 @@ test('recentFoods also gives the last entry, to show how much it was', () => {
   const last = { foodId: egg.id, name: egg.name, grams: 100, at: '2026-12-16T09:00', per100: {}, unit: { ...egg.unit, count: 2 } };
   const recent = recentFoods(nutrition({ entries: [last] }), allFoods(nutrition()), 10);
   assert.equal(recent[0].entry, last);
+});
+
+const byName = (name) => ALIMENTOS.find((f) => f.name === name);
+const item = (name, grams, count = null) => {
+  const f = byName(name);
+  return { foodId: f.id, name: f.name, per100: { kcal: 1, protein: 0, carbs: 0, fat: 0 }, grams, unit: count === null ? null : { ...f.unit, count } };
+};
+
+test('mealDraft uses the current values of each food, or the saved ones if it was deleted', () => {
+  const meal = { name: 'Desayuno', items: [item('Huevo duro', 200, 4), { foodId: 'pGone', name: 'Borrado', per100: { kcal: 300, protein: 1, carbs: 2, fat: 3 }, grams: 30, unit: null }] };
+  const draft = mealDraft(nutrition(), meal);
+  assert.equal(draft[0].food.kcal, byName('Huevo duro').kcal);
+  assert.deepEqual([draft[0].grams, draft[0].unit.count], [200, 4]);
+  assert.deepEqual(draft[1].food, { id: 'pGone', name: 'Borrado', kcal: 300, protein: 1, carbs: 2, fat: 3 });
+  assert.equal(draft[1].unit, null);
+});
+
+test('mealSummary says what a meal has, in short', () => {
+  const draft = mealDraft(nutrition(), { items: [
+    item('Huevo duro', 200, 4), item('Palta', 100.5, 0.5), item('Pan de hamburguesa', 22, 0.5),
+    item('Queso cremoso o muzzarella', 40), item('Café', 237, 1), item('Pan lactal blanco', 37.5, 1.5),
+  ] });
+  assert.equal(mealSummary(draft), '4 huevos, ½ palta, ½ pan, 40 g de queso, 1 taza de café, 1½ rebanadas de pan');
+});
+
+test('draftTotals adds up the meal', () => {
+  const egg = byName('Huevo duro');
+  const totals = draftTotals([{ food: egg, grams: 200 }, { food: egg, grams: 100 }]);
+  assert.equal(Math.round(totals.kcal), Math.round(egg.kcal * 3));
+});
+
+test('dayRows groups the foods of a meal loaded together, in the order they were eaten', () => {
+  const e = (id, at, group = null) => ({ id, at, grams: 10, per100: {}, ...(group && { meal: { id: 'm1', name: 'Desayuno', group } }) });
+  const rows = dayRows([e('b', '09:00', 'g1'), e('a', '08:00'), e('c', '09:00', 'g1'), e('d', '13:00'), e('f', '20:00', 'g2')]);
+  assert.deepEqual(rows.map((r) => (r.group ? `${r.name}:${r.entries.map((x) => x.id).join('')}` : r.entry.id)), ['a', 'Desayuno:bc', 'd', 'Desayuno:f']);
 });

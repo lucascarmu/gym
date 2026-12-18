@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSeed } from '../js/seed.js';
 import {
   load, save, exportJSON, importJSON, openSessionFor, addSet, removeSet, finishSession, removeExerciseFromSession,
-  setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, startFor, setUnitGrams,
+  setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, startFor, setUnitGrams, saveMeal, removeMeal, logMeal, removeGroup,
   applyAdjustment, dismissSuggestion, weighLater,
 } from '../js/store.js';
 
@@ -209,6 +209,42 @@ test('setUnitGrams stores the weight of one unit for a food, and null forgets it
   assert.deepEqual(state.nutrition.unitGrams, { uEgg: 60 });
   setUnitGrams(state, 'uEgg', null);
   assert.deepEqual(state.nutrition.unitGrams, {});
+});
+
+const palta = { id: 'uPalta', name: 'Palta', kcal: 160, protein: 2, carbs: 8.5, fat: 14.7, unit: { one: 'palta', many: 'paltas', grams: 201 } };
+const breakfast = [
+  { food: egg, grams: 200, unit: { ...egg.unit, count: 4 } },
+  { food: palta, grams: 100.5, unit: { ...palta.unit, count: 0.5 } },
+  { food: rice, grams: 40, unit: null },
+];
+
+test('saveMeal keeps each food with its amount and values; saving again replaces it', () => {
+  const state = load(fakeStorage());
+  assert.deepEqual(state.nutrition.meals, {});
+  const id = saveMeal(state, { name: 'Desayuno', items: breakfast });
+  const meal = state.nutrition.meals[id];
+  assert.equal(meal.name, 'Desayuno');
+  assert.deepEqual(meal.items[0], { foodId: 'uEgg', name: 'Huevo duro', per100: { kcal: 155, protein: 12.6, carbs: 1.1, fat: 10.6 }, grams: 200, unit: { one: 'huevo', many: 'huevos', grams: 50, count: 4 } });
+  assert.equal(meal.items[2].unit, null);
+  saveMeal(state, { id, name: 'Desayuno de siempre', items: breakfast.slice(0, 2) });
+  assert.equal(Object.keys(state.nutrition.meals).length, 1);
+  assert.equal(state.nutrition.meals[id].items.length, 2);
+  assert.equal(state.nutrition.meals[id].name, 'Desayuno de siempre');
+  removeMeal(state, id);
+  assert.deepEqual(state.nutrition.meals, {});
+});
+
+test('logMeal adds one entry per food, marked with the meal and a group of its own', () => {
+  const state = load(fakeStorage());
+  const id = saveMeal(state, { name: 'Desayuno', items: breakfast });
+  const first = logMeal(state, { meal: { id, name: 'Desayuno' }, items: breakfast, date: '2026-12-18' }, at(18, 8));
+  const second = logMeal(state, { meal: { id, name: 'Desayuno' }, items: breakfast.slice(0, 1), date: '2026-12-18' }, at(18, 20));
+  assert.equal(state.nutrition.entries.length, 4);
+  assert.deepEqual(first.map((e) => [e.name, e.grams, e.unit?.count ?? null]), [['Huevo duro', 200, 4], ['Palta', 100.5, 0.5], ['Arroz blanco, cocido', 40, null]]);
+  assert.ok(first.every((e) => e.meal.id === id && e.meal.name === 'Desayuno' && e.meal.group === first[0].meal.group));
+  assert.notEqual(first[0].meal.group, second[0].meal.group);
+  removeGroup(state, first[0].meal.group);
+  assert.deepEqual(state.nutrition.entries.map((e) => e.id), [second[0].id]);
 });
 
 test('applyAdjustment adds up and remembers when; dismiss and weigh later are remembered', () => {
