@@ -48,7 +48,9 @@ export function renderHome(root, ctx) {
       }).join('')}
     </div>
     <p class="week">${state.days.length ? weekLine(state) : 'No tenés días cargados. Agregá uno en Ajustes.'}</p>
+    <button class="edit-link" data-edit>Editar rutina</button>
   </div>`;
+  root.querySelector('[data-edit]').addEventListener('click', () => ctx.go('settings'));
   root.querySelectorAll('.day').forEach((button) => {
     button.addEventListener('click', () => openWorkout(button.dataset.id, ctx));
   });

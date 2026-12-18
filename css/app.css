@@ -271,6 +271,7 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .row.add { color: var(--chalk); font-weight: 600; gap: 14px; }
 .row.add .plus { width: 36px; height: 36px; border-radius: 50%; border: 2px dashed var(--line); display: grid; place-items: center; color: var(--dust); flex: none; }
 .row.add .plus svg { width: 18px; height: 18px; }
+.edit-link { display: block; margin: 18px auto 0; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--steel); color: var(--chalk); font-weight: 600; font-size: 15px; }
 .row.danger { color: var(--red); font-weight: 600; justify-content: center; }
 .row .tag { color: var(--dust); font-size: 14px; flex: none; }
 .steps { color: var(--dust); padding-left: 22px; display: grid; gap: 6px; margin-top: 4px; }
@@ -294,6 +295,13 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .thumb:empty { background: none; border: 2px dashed var(--steel-2); }
 .thumb .fig { width: 44px; height: 31px; }
 .sheet { max-height: 88dvh; overflow-y: auto; }
+.catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pick { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 12px; background: var(--steel); border-radius: 20px; text-align: left; }
+.pick:active { background: var(--steel-2); }
+.pick-fig { display: grid; place-items: center; aspect-ratio: 33 / 20; border-radius: 12px; background: var(--iron); }
+.pick-fig .fig { width: 92%; height: auto; }
+.pick-name { font-weight: 600; font-size: 15px; line-height: 1.25; padding: 0 2px; }
+.pick-tag { color: var(--accent); font-size: 13px; font-weight: 600; padding: 0 2px; margin-top: -4px; }
 
 /* ---------- Pantalla completa (estudio y carga de comida) ---------- */
 .pn { height: 100%; display: flex; flex-direction: column; }

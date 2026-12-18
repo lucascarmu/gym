@@ -1,7 +1,7 @@
 // Guardado en el teléfono (localStorage) y operaciones sobre las sesiones.
 import { buildSeed, uid } from './seed.js';
 import { isRecord } from './logic.js';
-import { figureKeyFor } from './figures.js';
+import { figureKeyFor, normalize } from './figures.js';
 import { localDate, countGrams } from './nutrition.js';
 
 const KEY = 'gym.v1';
@@ -100,6 +100,33 @@ export function removeExerciseFromSession(state, sessionId, exerciseId) {
   const session = state.sessions[i];
   session.sets = session.sets.filter((x) => x.exerciseId !== exerciseId);
   if (!session.sets.length) state.sessions.splice(i, 1);
+}
+
+// Ejercicios que no están en ningún día (se quitaron): se pueden volver a agregar con su historial.
+export function removedExercises(state) {
+  const inUse = new Set(state.days.flatMap((d) => d.exerciseIds));
+  return Object.values(state.exercises).filter((x) => !inUse.has(x.id));
+}
+
+// Agrega un ejercicio al final del día. Si uno quitado antes tiene el mismo nombre (o el mismo
+// dibujo, cuando viene de la lista), vuelve ese con su historial en lugar de crear otro.
+export function addExerciseToDay(state, dayId, { name, figure = null, bodyweight = false }) {
+  const day = state.days.find((d) => d.id === dayId);
+  if (!day) return null;
+  const removed = removedExercises(state);
+  const same = removed.find((x) => normalize(x.name) === normalize(name))
+    ?? (figure ? removed.find((x) => x.figure === figure) : undefined);
+  const exercise = same ?? {
+    id: uid(), name, step: 2.5, bodyweight, figure: figure ?? figureKeyFor(name),
+  };
+  state.exercises[exercise.id] = exercise;
+  day.exerciseIds.push(exercise.id);
+  return exercise;
+}
+
+export function removeExerciseFromDay(state, dayId, exerciseId) {
+  const day = state.days.find((d) => d.id === dayId);
+  if (day) day.exerciseIds = day.exerciseIds.filter((id) => id !== exerciseId);
 }
 
 // ---------- Comida ----------

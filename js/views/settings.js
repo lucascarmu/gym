@@ -1,8 +1,8 @@
-import { exportJSON, importJSON } from '../store.js';
+import { exportJSON, importJSON, addExerciseToDay, removeExerciseFromDay, removedExercises } from '../store.js';
 import { uid } from '../seed.js';
 import { relativeDay, formatWeight } from '../logic.js';
 import { dayColor, esc, icon, toast, confirmSheet, promptSheet, actionSheet } from '../ui.js';
-import { figureSvg, figureKeyFor } from '../figures.js';
+import { figureSvg, CATALOG } from '../figures.js';
 import { targets, latestWeight } from '../nutrition.js';
 import { openStudy } from './study.js';
 
@@ -147,7 +147,7 @@ function renderDay(root, ctx, dayId) {
         <span class="tag">${tag(ex)}</span>${icon.chevron}</button>`).join('')}
       <button class="row add" data-add-ex><span class="plus">${plus}</span>Agregar ejercicio</button>
     </div>
-    <p class="note">Tocá un ejercicio para cambiarle el nombre, moverlo o elegir de a cuántos kilos sube la regla.</p>
+    <p class="note">Tocá un ejercicio para cambiarle el nombre, moverlo, quitarlo del día o elegir de a cuántos kilos sube la regla.</p>
     <div class="rows" style="margin-top:28px">
       <button class="row danger" data-delete-day>Borrar este día</button>
     </div>
@@ -160,31 +160,7 @@ function renderDay(root, ctx, dayId) {
     const name = await promptSheet({ title: 'Nombre del día', value: day.name });
     if (name) { day.name = name; again(); }
   });
-  root.querySelector('[data-add-ex]').addEventListener('click', async () => {
-    // Ejercicios que se quitaron de todos los días: se pueden volver a agregar con su historial.
-    const inUse = new Set(state.days.flatMap((d) => d.exerciseIds));
-    const removed = Object.values(state.exercises).filter((x) => !inUse.has(x.id));
-    let choice = 'new';
-    if (removed.length) {
-      choice = await actionSheet({
-        title: 'Agregar ejercicio',
-        actions: [{ key: 'new', label: 'Crear ejercicio nuevo' },
-          ...removed.map((x) => ({ key: x.id, label: `Volver a agregar ${x.name}` }))],
-      });
-      if (!choice) return;
-    }
-    if (choice !== 'new') {
-      day.exerciseIds.push(choice);
-      again();
-      return;
-    }
-    const name = await promptSheet({ title: 'Ejercicio nuevo', placeholder: 'Ej.: Fondos en paralelas', action: 'Agregar' });
-    if (!name) return;
-    const ex = { id: uid(), name, step: 2.5, bodyweight: false, figure: figureKeyFor(name) };
-    state.exercises[ex.id] = ex;
-    day.exerciseIds.push(ex.id);
-    again();
-  });
+  root.querySelector('[data-add-ex]').addEventListener('click', () => renderAddExercise(root, ctx, dayId));
   root.querySelector('[data-delete-day]').addEventListener('click', async () => {
     const ok = await confirmSheet({
       title: `¿Borrar ${day.name}?`,
@@ -226,9 +202,65 @@ function renderDay(root, ctx, dayId) {
       ex.bodyweight = !ex.bodyweight;
       again();
     } else if (choice === 'remove') {
-      day.exerciseIds.splice(at, 1);
+      removeExerciseFromDay(state, dayId, ex.id);
       again();
       toast(`${ex.name} se quitó del día. Su historial sigue en Progreso.`);
     }
   }));
+}
+
+// Elegir qué agregar al día: los que se quitaron antes (con su historial), la lista con dibujos
+// o uno propio sin dibujo.
+function renderAddExercise(root, ctx, dayId) {
+  const { state } = ctx;
+  const index = state.days.findIndex((d) => d.id === dayId);
+  const day = state.days[index];
+  const inDay = new Set(day.exerciseIds.map((id) => state.exercises[id]?.figure).filter(Boolean));
+  const removed = removedExercises(state);
+  const items = CATALOG.flatMap((g) => g.items);
+
+  root.innerHTML = `<div class="screen detail" style="--accent:${dayColor(index)}">
+    <button class="back" data-back>${icon.back}${esc(day.name)}</button>
+    <h1 class="title">Agregar ejercicio</h1>
+    ${removed.length ? `<h2 class="section-title">Los que quitaste</h2>
+    <div class="rows">
+      ${removed.map((ex) => `<button class="row" data-old="${ex.id}">
+        <span class="thumb">${figureSvg(ex.figure)}</span>
+        <span class="row-main"><span class="row-name">${esc(ex.name)}</span>
+        <span class="row-meta">Vuelve con su historial</span></span>${plus}</button>`).join('')}
+    </div>` : ''}
+    ${CATALOG.map((g) => `<h2 class="section-title">${esc(g.group)}</h2>
+    <div class="catalog">
+      ${g.items.map((x) => `<button class="pick" data-pick="${items.indexOf(x)}">
+        <span class="pick-fig">${figureSvg(x.figure)}</span>
+        <span class="pick-name">${esc(x.name)}</span>
+        ${inDay.has(x.figure) ? '<span class="pick-tag">Ya está en el día</span>' : ''}
+      </button>`).join('')}
+    </div>`).join('')}
+    <h2 class="section-title">Otro</h2>
+    <div class="rows">
+      <button class="row add" data-custom><span class="plus">${plus}</span>
+        <span class="row-main"><span class="row-name">Ejercicio propio</span>
+        <span class="row-meta">Por ahora sin dibujo</span></span></button>
+    </div>
+  </div>`;
+  window.scrollTo(0, 0);
+
+  const done = (ex) => {
+    ctx.save();
+    renderDay(root, ctx, dayId);
+    toast(`${ex.name} agregado a ${day.name}`);
+  };
+  root.querySelector('[data-back]').addEventListener('click', () => renderDay(root, ctx, dayId));
+  root.querySelectorAll('[data-old]').forEach((b) => b.addEventListener('click', () => {
+    day.exerciseIds.push(b.dataset.old);
+    done(state.exercises[b.dataset.old]);
+  }));
+  root.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    done(addExerciseToDay(state, dayId, items[Number(b.dataset.pick)]));
+  }));
+  root.querySelector('[data-custom]').addEventListener('click', async () => {
+    const name = await promptSheet({ title: 'Ejercicio nuevo', placeholder: 'Ej.: Fondos en paralelas', action: 'Agregar' });
+    if (name) done(addExerciseToDay(state, dayId, { name }));
+  });
 }

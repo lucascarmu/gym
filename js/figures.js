@@ -27,10 +27,47 @@ const BY_NAME = {
   'remo uni': 'remo-uni-polea',
 };
 
-const normalize = (name) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Ejercicios que se pueden agregar a un día con su dibujo, agrupados por zona.
+export const CATALOG = [
+  { group: 'Pecho', items: [
+    { figure: 'press-plano', name: 'Press plano' },
+    { figure: 'press-inclinado-smith', name: 'Press inclinado Smith' },
+    { figure: 'aperturas-polea-arrodillado', name: 'Polea aperturas' },
+  ] },
+  { group: 'Hombros', items: [
+    { figure: 'hombro-polea', name: 'Hombro polea' },
+    { figure: 'press-militar-uni', name: 'Press militar uni' },
+    { figure: 'posterior-mancuernas', name: 'Hombro posterior con mancuernas' },
+  ] },
+  { group: 'Brazos', items: [
+    { figure: 'triceps-uni', name: 'Tríceps uni' },
+    { figure: 'triceps-polea', name: 'Tríceps polea' },
+    { figure: 'biceps-scott', name: 'Bíceps Scott' },
+    { figure: 'curl-biceps', name: 'Curl bíceps' },
+  ] },
+  { group: 'Espalda', items: [
+    { figure: 'dorsalera', name: 'Dorsalera' },
+    { figure: 'remo-uni-polea', name: 'Remo uni' },
+  ] },
+  { group: 'Piernas', items: [
+    { figure: 'sillon-cuadriceps', name: 'Sillón cuádriceps' },
+    { figure: 'sillon-isquios', name: 'Sillón isquios' },
+    { figure: 'prensa', name: 'Prensa' },
+    { figure: 'squat-guiado', name: 'Squat guiado' },
+    { figure: 'deadlift', name: 'Deadlift' },
+  ] },
+  { group: 'Abdomen', items: [
+    { figure: 'elevacion-piernas-colgado', name: 'Elevación de piernas colgado', bodyweight: true },
+  ] },
+];
+
+export const normalize = (name) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+const CATALOG_BY_NAME = Object.fromEntries(CATALOG.flatMap((g) => g.items).map((x) => [normalize(x.name), x.figure]));
 
 export function figureKeyFor(name) {
-  return BY_NAME[normalize(name)] ?? null;
+  const key = normalize(name);
+  return BY_NAME[key] ?? CATALOG_BY_NAME[key] ?? null;
 }
 
 export const FIGURE_KEYS = Object.keys(DIBUJOS);
