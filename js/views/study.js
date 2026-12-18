@@ -137,7 +137,8 @@ export function openStudy(ctx, { onDone } = {}) {
 
   function result() {
     const profile = { ...answers, pace: answers.goal === 'keep' ? 'normal' : answers.pace };
-    const t = targets(profile, answers.weightKg, state.nutrition.adjustment);
+    const watch = state.nutrition.watch;
+    const t = targets(profile, answers.weightKg, state.nutrition.adjustment, watch?.kcal ?? null);
     const rest = restingEnergy(profile, answers.weightKg);
     const factor = activityFactor(profile.activity, profile.trainingDays);
     const spend = rest * factor;
@@ -159,7 +160,7 @@ export function openStudy(ctx, { onDone } = {}) {
           <div style="--accent:var(--blue)"><b>${t.fat} g</b><span>Grasas</span></div>
         </div>
         <div class="st-why">
-          <p>Tu cuerpo gasta unas <b>${fmt(spend)} kcal</b> por día: ${fmt(rest)} en reposo${profile.bodyFat ? ' (calculado con tu grasa corporal)' : ''}, más lo que te movés y entrenás.</p>
+          <p>${watch ? `Según tu Apple Watch gastás unas <b>${fmt(watch.kcal)} kcal</b> por día.` : `Tu cuerpo gasta unas <b>${fmt(spend)} kcal</b> por día: ${fmt(rest)} en reposo${profile.bodyFat ? ' (calculado con tu grasa corporal)' : ''}, más lo que te movés y entrenás.`}</p>
           <p>${change}${adj ? ` Incluye tu ajuste semanal de ${adj > 0 ? '+' : '−'}${fmt(Math.abs(adj))} kcal.` : ''}</p>
           <p>Proteína: ${profile.goal === 'cut' ? '2' : '1,8'} g por kilo, para ${profile.goal === 'cut' ? 'cuidar el músculo mientras definís' : 'construir músculo'}. Grasas: 0,9 g por kilo. El resto, carbohidratos, que son tu energía para entrenar.</p>
           <p>Es un punto de partida. Pesate una vez por semana: si tu peso no va al ritmo esperado, la app te propone ajustar.</p>

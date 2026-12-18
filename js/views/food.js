@@ -1,5 +1,5 @@
 // Pestaña Comida: los discos del día se llenan con lo que se come.
-import { localDate, targets, dayTotals, macrosFor, latestWeight, weighInDue, suggestion } from '../nutrition.js';
+import { localDate, goalFor, dayTotals, macrosFor, latestWeight, weighInDue, suggestion } from '../nutrition.js';
 import { addWeight, applyAdjustment, dismissSuggestion, weighLater, removeGroup } from '../store.js';
 import { createPicker } from '../picker.js';
 import { formatWeight } from '../logic.js';
@@ -7,6 +7,7 @@ import { esc, icon, haptic, toast, confirmSheet } from '../ui.js';
 import { openStudy } from './study.js';
 import { openAddFood, openEntry } from './food-add.js';
 import { amountText, dayRows } from '../foods.js';
+import { watchCard, bindWatchCard } from './watch.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('es-AR');
 const pct = (n) => String(Math.round(Math.abs(n) * 10) / 10).replace('.', ',');
@@ -132,7 +133,7 @@ export function renderFood(root, ctx) {
   }
 
   const weight = latestWeight(n);
-  const goal = targets(n.profile, weight, n.adjustment);
+  const goal = goalFor(n, weight);
   const entries = n.entries.filter((x) => x.date === shown).sort((a, b) => a.at.localeCompare(b.at));
   const eaten = dayTotals(entries);
   const left = Math.round(goal.kcal - eaten.kcal);
@@ -164,6 +165,7 @@ export function renderFood(root, ctx) {
     </div>
 
     <button class="save fd-add" data-add>${plus}Agregar alimento</button>
+    ${isToday ? watchCard(n) : ''}
 
     ${due ? `<div class="fd-card"><b>Pesate</b>
       <p>${n.weights.length ? 'Pasó una semana desde tu último peso.' : 'Registrá tu peso.'} Mejor a la mañana, en ayunas: con tu peso de cada semana la app ve si vas al ritmo de tu objetivo.</p>
@@ -180,6 +182,7 @@ export function renderFood(root, ctx) {
     renderFood(root, ctx);
   }));
   root.querySelector('[data-add]').addEventListener('click', () => openAddFood(ctx, { date: shown }));
+  bindWatchCard(root, ctx, () => renderFood(root, ctx));
   root.querySelectorAll('[data-entry]').forEach((b) => b.addEventListener('click', () => {
     openEntry(ctx, n.entries.find((x) => x.id === b.dataset.entry));
   }));
@@ -209,7 +212,7 @@ export function renderFood(root, ctx) {
     applyAdjustment(state, s.change, new Date());
     ctx.save();
     haptic();
-    toast(`Listo: ${fmt(targets(n.profile, weight, n.adjustment).kcal)} kcal por día`);
+    toast(`Listo: ${fmt(goalFor(n, weight).kcal)} kcal por día`);
     renderFood(root, ctx);
   });
   root.querySelector('[data-dismiss]')?.addEventListener('click', () => { dismissSuggestion(state, new Date()); ctx.save(); renderFood(root, ctx); });

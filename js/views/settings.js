@@ -3,8 +3,9 @@ import { uid } from '../seed.js';
 import { relativeDay, formatWeight } from '../logic.js';
 import { dayColor, esc, icon, toast, confirmSheet, promptSheet, actionSheet } from '../ui.js';
 import { figureSvg, CATALOG } from '../figures.js';
-import { targets, latestWeight } from '../nutrition.js';
+import { goalFor, latestWeight } from '../nutrition.js';
 import { openStudy } from './study.js';
+import { openWatchSetup, watchLine } from './watch.js';
 
 const BACKUP_KEY = 'gym.lastBackup';
 const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -44,7 +45,7 @@ const PACE_NAMES = { slow: 'ritmo tranquilo', normal: 'ritmo normal', fast: 'rit
 
 function studyLine(n) {
   if (!n.profile) return 'Todavía no lo hiciste. Calcula tus calorías y macros.';
-  const kcal = targets(n.profile, latestWeight(n), n.adjustment).kcal.toLocaleString('es-AR');
+  const kcal = goalFor(n, latestWeight(n)).kcal.toLocaleString('es-AR');
   const goal = n.profile.goal === 'keep' ? GOAL_NAMES.keep : `${GOAL_NAMES[n.profile.goal]}, ${PACE_NAMES[n.profile.pace]}`;
   return `${goal}: ${kcal} kcal por día. Tocá para rehacerlo.`;
 }
@@ -68,6 +69,8 @@ export function renderSettings(root, ctx) {
     <div class="rows">
       <button class="row" data-study><span class="row-main"><span class="row-name">Tu estudio</span>
         <span class="row-meta">${studyLine(state.nutrition)}</span></span>${icon.chevron}</button>
+      <button class="row" data-watch><span class="row-main"><span class="row-name">Apple Watch</span>
+        <span class="row-meta">${watchLine(state.nutrition) ?? 'Armá el atajo para traer tu gasto.'}</span></span>${icon.chevron}</button>
     </div>
 
     <h2 class="section-title">Copia de seguridad</h2>
@@ -90,6 +93,7 @@ export function renderSettings(root, ctx) {
 
   root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => renderDay(root, ctx, b.dataset.day)));
   root.querySelector('[data-study]').addEventListener('click', () => openStudy(ctx, { onDone: () => toast('Estudio guardado') }));
+  root.querySelector('[data-watch]').addEventListener('click', () => openWatchSetup(ctx, { onDone: () => renderSettings(root, ctx) }));
   root.querySelector('[data-add-day]').addEventListener('click', async () => {
     const name = await promptSheet({ title: 'Nombre del día nuevo', placeholder: 'Ej.: Full body', action: 'Agregar día' });
     if (!name) return;

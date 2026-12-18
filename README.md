@@ -26,6 +26,12 @@ descomprimilo y corré:
 npm run alimentos -- <carpeta descomprimida>
 ```
 
+## Apple Watch
+El objetivo de calorías puede usar el gasto diario promedio que mide el Apple Watch en lugar de la estimación del estudio.
+Como una web app no puede leer Salud, un atajo de iPhone («Gym Watch») lee el gasto de los últimos 14 días y lo copia;
+en Comida, **Traer del Watch** lo abre y **Pegar lo del Watch** lo toma. Los pasos para armar el atajo están en
+Ajustes → **Apple Watch**, donde también se vuelve a la estimación.
+
 ## Copia de seguridad
 Ajustes → **Guardar copia** genera un archivo `gym-AAAA-MM-DD.json`. Guardalo en iCloud Drive.
 Si cambiás de teléfono o borrás la app, usá **Restaurar copia**.
