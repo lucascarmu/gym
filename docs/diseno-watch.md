@@ -80,5 +80,8 @@ números. La app los toma del portapapeles.
 - La app abre el atajo con `shortcuts://run-shortcut?name=Gym%20Watch`. Hay que probar en el iPhone
   que funciona desde la app instalada.
 - Si `navigator.clipboard.readText` no está o falla, la hoja ofrece un campo para pegar a mano.
-- Los días: se usa el mayor de los dos conteos (activa y reposo), porque un día puede tener una y no
-  la otra.
+- Los días (`dias`) son los días con Energía en reposo: el Watch la registra todo el día que se usa,
+  y la activa puede faltar un día de descanso total.
+- Decisiones mías, no habladas: la tarjeta va en Comida y los pasos del atajo en Ajustes; el ajuste
+  semanal vuelve a 0 al pasar al Watch y se recupera al volver; los límites de 7 días y
+  1.200–6.000 kcal.
