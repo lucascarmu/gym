@@ -4,7 +4,9 @@
 
 // Tercer elemento opcional, para lo que se come contado: [una, varias, porción del USDA]. La porción es el
 // texto de food_portion.csv (unidad, descripción y modificador); si el USDA la repite, van los gramos.
-const g = (group, items) => items.map(([name, usda, unit]) => ({ name, usda, group, unit }));
+// Cuarto elemento opcional, para lo que no sale del USDA sino de una etiqueta: { id, kcal, protein, carbs, fat } por 100 g
+// (en ese caso el segundo elemento va en null).
+const g = (group, items) => items.map(([name, usda, unit, manual]) => ({ name, usda, group, unit, manual }));
 
 export const LISTA = [
   ...g('Carne vacuna', [
@@ -257,9 +259,12 @@ export const LISTA = [
     ['Ketchup', 'Catsup', ['cucharada', 'cucharadas', 'tbsp']],
     ['Mostaza', 'Mustard, prepared, yellow', ['cucharadita', 'cucharaditas', 'tsp or 1 packet']],
     ['Salsa de soja', 'Soy sauce made from soy (tamari)', ['cucharada', 'cucharadas', 'tbsp']],
-    ['Proteína de suero (whey)', 'Beverages, Whey protein powder isolate', ['scoop', 'scoops', 'scoop']],
+    // Etiqueta de One Fit: porción de 40 g (1 scoop) = 181 kcal, 24 g de proteína, 7,2 g de carbohidratos y 6,3 g de grasas.
+    // Conserva el id del whey genérico que reemplaza para no romper lo ya registrado.
+    ['Proteína One Fit (whey)', null, ['scoop', 'scoops', 40], { id: 'u173177', protein: 60, fat: 15.75, carbs: 18, kcal: 452.5 }],
   ]),
   ...g('Bebidas', [
+    ['Café', 'Beverages, coffee, brewed, prepared with tap water', ['taza', 'tazas', 'cup (8 fl oz)']],
     ['Jugo de naranja', 'Orange juice, raw (Includes foods for USDA\'s Food Distribution Program)', ['vaso', 'vasos', 'cup']],
     ['Gaseosa cola', 'Beverages, carbonated, cola, regular', ['lata', 'latas', 'can or bottle (12 fl oz)']],
     ['Cerveza', 'Alcoholic beverage, beer, regular, all', ['lata', 'latas', 'can']],

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALIMENTOS } from '../js/alimentos.js';
+import { macrosFor } from '../js/nutrition.js';
 import { normalize, allFoods, searchFoods, recentFoods, unitFor, countGrams, amountText } from '../js/foods.js';
 
 // Excepciones con valores correctos del USDA: el alcohol aporta 7 kcal por gramo, y el cacao en polvo
@@ -14,13 +15,24 @@ test('every food has a unique name and an id', () => {
   assert.ok(ALIMENTOS.length >= 200);
 });
 
+test('one scoop of One Fit whey gives the macros on its label', () => {
+  const whey = ALIMENTOS.find((f) => f.name === 'Proteína One Fit (whey)');
+  const m = macrosFor(whey, whey.unit.grams);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} vs ${b}`);
+  near(m.kcal, 181);
+  near(m.protein, 24);
+  near(m.carbs, 7.2);
+  near(m.fat, 6.3);
+});
+
 test('countable foods carry a unit taken from the USDA portions', () => {
   const unitOf = (name) => ALIMENTOS.find((f) => f.name === name).unit;
   assert.deepEqual(unitOf('Huevo duro'), { one: 'huevo', many: 'huevos', grams: 50 });
   assert.deepEqual(unitOf('Banana'), { one: 'banana', many: 'bananas', grams: 118 });
   assert.deepEqual(unitOf('Pasta de maní'), { one: 'cucharada', many: 'cucharadas', grams: 16 });
-  assert.equal(unitOf('Proteína de suero (whey)').grams, 28.7);
+  assert.equal(unitOf('Proteína One Fit (whey)').grams, 40);
   assert.equal(unitOf('Arroz blanco, cocido'), undefined);
+  assert.deepEqual(unitOf('Café'), { one: 'taza', many: 'tazas', grams: 237 });
   const counted = ALIMENTOS.filter((f) => f.unit);
   assert.ok(counted.length >= 60);
   for (const f of counted) {
@@ -75,7 +87,7 @@ test('own foods show up, marked as yours, and recent ones come first', () => {
   assert.equal(own.mine, true);
   const found = searchFoods(foods, 'prote', ['pX']);
   assert.equal(found[0].id, 'pX');
-  assert.ok(found.some((f) => f.name === 'Proteína de suero (whey)'));
+  assert.ok(found.some((f) => f.name === 'Proteína One Fit (whey)'));
 });
 
 test('recentFoods lists the last foods eaten, newest first, once each, with their grams', () => {
