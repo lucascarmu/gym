@@ -20,6 +20,7 @@ function validate(state) {
 const emptyNutrition = () => ({
   profile: null, adjustment: 0, adjustedAt: null, dismissedAt: null, weighLaterOn: null,
   foods: {}, entries: [], weights: [], unitGrams: {}, meals: {},
+  watch: null, adjustmentBeforeWatch: null,
 });
 
 // Ejercicios guardados sin dibujo (de antes de que existieran o de antes de que se diseñara el
@@ -227,6 +228,26 @@ export function setUnitGrams(state, foodId, grams) {
 export function applyAdjustment(state, change, now = new Date()) {
   state.nutrition.adjustment += change;
   state.nutrition.adjustedAt = now.toISOString();
+}
+
+// Gasto del Apple Watch. El ajuste semanal corregía la estimación: al pasar al Watch vuelve a 0 (se
+// guarda el de antes) y la cuenta del peso arranca de nuevo. Al actualizar, el ajuste se mantiene.
+export function useWatch(state, { kcal, days }, now = new Date()) {
+  const n = state.nutrition;
+  if (!n.watch) {
+    n.adjustmentBeforeWatch = n.adjustment;
+    n.adjustment = 0;
+    n.adjustedAt = now.toISOString();
+  }
+  n.watch = { kcal, days, at: now.toISOString() };
+}
+
+export function stopWatch(state, now = new Date()) {
+  const n = state.nutrition;
+  n.adjustment = n.adjustmentBeforeWatch ?? 0;
+  n.adjustmentBeforeWatch = null;
+  n.watch = null;
+  n.adjustedAt = now.toISOString();
 }
 
 export function dismissSuggestion(state, now = new Date()) {

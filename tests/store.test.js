@@ -4,7 +4,7 @@ import { buildSeed } from '../js/seed.js';
 import {
   load, save, exportJSON, importJSON, openSessionFor, addSet, removeSet, finishSession, removeExerciseFromSession,
   setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, startFor, setUnitGrams, saveMeal, removeMeal, logMeal, removeGroup,
-  applyAdjustment, dismissSuggestion, weighLater,
+  applyAdjustment, dismissSuggestion, weighLater, useWatch, stopWatch,
 } from '../js/store.js';
 
 function fakeStorage() {
@@ -258,4 +258,39 @@ test('applyAdjustment adds up and remembers when; dismiss and weigh later are re
   weighLater(state, at(31, 14));
   assert.equal(state.nutrition.dismissedAt, at(31, 13).toISOString());
   assert.equal(state.nutrition.weighLaterOn, '2026-12-31');
+});
+
+test('useWatch starts the weekly count again and keeps the old adjustment', () => {
+  const state = load(fakeStorage());
+  applyAdjustment(state, 300, new Date('2026-12-01T10:00:00'));
+  useWatch(state, { kcal: 2600, days: 14 }, new Date('2026-12-18T10:00:00'));
+  assert.deepEqual(state.nutrition.watch, { kcal: 2600, days: 14, at: new Date('2026-12-18T10:00:00').toISOString() });
+  assert.equal(state.nutrition.adjustment, 0);
+  assert.equal(state.nutrition.adjustmentBeforeWatch, 300);
+  assert.equal(state.nutrition.adjustedAt, new Date('2026-12-18T10:00:00').toISOString());
+});
+
+test('updating the Watch keeps the adjustment learned on top of it', () => {
+  const state = load(fakeStorage());
+  applyAdjustment(state, 300, new Date('2026-12-01T10:00:00'));
+  useWatch(state, { kcal: 2600, days: 14 }, new Date('2026-12-18T10:00:00'));
+  applyAdjustment(state, -150, new Date('2026-12-25T10:00:00'));
+  useWatch(state, { kcal: 2550, days: 14 }, new Date('2027-01-10T10:00:00'));
+  assert.equal(state.nutrition.adjustment, -150);
+  assert.equal(state.nutrition.adjustmentBeforeWatch, 300);
+  assert.equal(state.nutrition.watch.kcal, 2550);
+  stopWatch(state, new Date('2027-01-20T10:00:00'));
+  assert.equal(state.nutrition.adjustment, 300);
+  assert.equal(state.nutrition.watch, null);
+  assert.equal(state.nutrition.adjustmentBeforeWatch, null);
+  assert.equal(state.nutrition.adjustedAt, new Date('2027-01-20T10:00:00').toISOString());
+});
+
+test('a backup from before the Watch loads without it', () => {
+  const state = load(fakeStorage());
+  delete state.nutrition.watch;
+  delete state.nutrition.adjustmentBeforeWatch;
+  const back = importJSON(exportJSON(state));
+  assert.equal(back.nutrition.watch, null);
+  assert.equal(back.nutrition.adjustmentBeforeWatch, null);
 });
