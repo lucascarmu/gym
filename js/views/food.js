@@ -1,18 +1,19 @@
 // Pestaña Comida: los discos del día se llenan con lo que se come.
 import { localDate, targets, dayTotals, macrosFor, latestWeight, weighInDue, suggestion } from '../nutrition.js';
-import { addWeight, applyAdjustment, dismissSuggestion, weighLater } from '../store.js';
+import { addWeight, applyAdjustment, dismissSuggestion, weighLater, removeGroup } from '../store.js';
 import { createPicker } from '../picker.js';
 import { formatWeight } from '../logic.js';
-import { esc, icon, haptic, toast } from '../ui.js';
+import { esc, icon, haptic, toast, confirmSheet } from '../ui.js';
 import { openStudy } from './study.js';
 import { openAddFood, openEntry } from './food-add.js';
-import { amountText } from '../foods.js';
+import { amountText, dayRows } from '../foods.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('es-AR');
 const pct = (n) => String(Math.round(Math.abs(n) * 10) / 10).replace('.', ',');
 const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const next = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 let shown = null; // día que se está viendo ('AAAA-MM-DD'); null = hoy
+const opened = new Set(); // comidas cargadas que se están viendo abiertas (por grupo)
 
 function shiftDate(date, days) {
   const [y, m, d] = date.split('-').map(Number);
@@ -46,6 +47,24 @@ function macroDisc(label, eaten, goal, color) {
     <div class="fd-disc">${ring(eaten, goal, { size: 92, width: 10 })}<b>${fmt(eaten)}</b></div>
     <span class="fd-name">${label}</span><span class="fd-meta">de ${fmt(goal)} g</span><span class="fd-meta fd-left">${meta}</span>
   </div>`;
+}
+
+function entryRow(e, sub = false) {
+  const m = macrosFor(e.per100, e.grams);
+  return `<button class="row${sub ? ' fd-sub' : ''}" data-entry="${e.id}"><span class="row-main"><span class="row-name">${esc(e.name)}</span>
+    <span class="row-meta">${amountText(e)}, ${fmt(m.protein)} g de proteína</span></span>
+    <span class="fd-kcal">${fmt(m.kcal)}</span></button>`;
+}
+
+// Una comida cargada junta: un renglón con el total; tocado, se abre y muestra cada alimento.
+function groupRows(r) {
+  const t = dayTotals(r.entries);
+  const open = opened.has(r.group);
+  return `<button class="row fd-group" data-group="${r.group}" aria-expanded="${open}"><span class="row-main"><span class="row-name">${esc(r.name)}</span>
+    <span class="row-meta">${r.entries.length} ${r.entries.length === 1 ? 'alimento' : 'alimentos'}, ${fmt(t.protein)} g de proteína</span></span>
+    <span class="fd-kcal">${fmt(t.kcal)}</span>${icon.chevron}</button>
+    ${open ? `${r.entries.map((e) => entryRow(e, true)).join('')}
+    <button class="row danger fd-sub" data-remove-group="${r.group}" data-name="${esc(r.name)}">Borrar ${esc(r.name)} de este día</button>` : ''}`;
 }
 
 function weightSheet(initial) {
@@ -152,12 +171,7 @@ export function renderFood(root, ctx) {
     ${s ? suggestionCard(s, n.profile.goal) : ''}
 
     ${entries.length ? `<h2 class="section-title">${isToday ? 'Hoy comiste' : 'Ese día comiste'}</h2>
-    <div class="rows">${entries.map((e) => {
-      const m = macrosFor(e.per100, e.grams);
-      return `<button class="row" data-entry="${e.id}"><span class="row-main"><span class="row-name">${esc(e.name)}</span>
-        <span class="row-meta">${amountText(e)}, ${fmt(m.protein)} g de proteína</span></span>
-        <span class="fd-kcal">${fmt(m.kcal)}</span></button>`;
-    }).join('')}</div>
+    <div class="rows">${dayRows(entries).map((r) => (r.group ? groupRows(r) : entryRow(r.entry))).join('')}</div>
     <p class="note">Tocá un alimento para cambiar la cantidad o borrarlo.</p>` : ''}
   </div>`;
 
@@ -168,6 +182,18 @@ export function renderFood(root, ctx) {
   root.querySelector('[data-add]').addEventListener('click', () => openAddFood(ctx, { date: shown }));
   root.querySelectorAll('[data-entry]').forEach((b) => b.addEventListener('click', () => {
     openEntry(ctx, n.entries.find((x) => x.id === b.dataset.entry));
+  }));
+  root.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => {
+    const g = b.dataset.group;
+    if (opened.has(g)) opened.delete(g); else opened.add(g);
+    renderFood(root, ctx);
+  }));
+  root.querySelectorAll('[data-remove-group]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmSheet({ title: `¿Borrar ${b.dataset.name} de este día?`, message: 'Se borran todos sus alimentos. La comida guardada no cambia.', action: 'Borrar' });
+    if (!ok) return;
+    removeGroup(state, b.dataset.removeGroup);
+    ctx.save();
+    renderFood(root, ctx);
   }));
   root.querySelector('[data-weigh]')?.addEventListener('click', async () => {
     const kg = await weightSheet(weight ?? 70);

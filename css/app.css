@@ -377,6 +377,15 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .fd-form .switch { margin: 0 0 14px; }
 .fd-mode { margin: 14px 0 4px; }
 .fd-each button { color: var(--accent); font-weight: 650; padding: 10px 4px; }
+.fd-meal-name { font: 700 30px/1.1 var(--num); padding-top: 14px; margin: 6px 0 4px; }
+.fd-meal .ex-count { margin: 6px 0 14px; }
+.fd-meal .note { margin: 12px 0 0; }
+.fd-meal .fd-error { margin-top: 12px; }
+.fd-meal .save.quiet { margin-top: 10px; }
+.fd-meal .save.quiet[hidden] { display: none; }
+.row.fd-sub { padding-left: 34px; background: var(--steel-2); }
+.row.fd-group > svg:last-child { transition: transform .2s; }
+.row.fd-group[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
 .fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .fd-error { color: var(--red); font-size: 15px; font-weight: 600; min-height: 22px; margin-bottom: 8px; }
 .st-answer.st-low { justify-content: flex-end; }

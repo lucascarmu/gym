@@ -14,6 +14,8 @@ Después se carga lo que se come buscando el alimento y moviendo la regla hasta 
 Lo que se come contado (huevos, frutas, rebanadas, cucharadas, scoops) también se carga por unidades;
 «Cambiar» guarda cuánto pesa una unidad tuya si no coincide con la tabla.
 Los productos de marca se agregan con **Crear alimento**, copiando la etiqueta (por 100 g o por porción).
+Lo que se come casi siempre igual (el desayuno, por ejemplo) se arma una vez con **Nueva comida** y después se carga
+entera con un toque; las cantidades se pueden cambiar para ese día o guardar como la nueva versión.
 
 La lista de alimentos sale de la tabla pública del USDA (FoodData Central, SR Legacy, dominio público).
 Para regenerarla después de cambiar `tools/alimentos-lista.mjs`, bajá el CSV de

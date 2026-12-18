@@ -51,7 +51,7 @@ export function amountText(entry) {
   const g = `${gramsText(entry.grams)} g`;
   if (!entry.unit) return g;
   const { count, one, many } = entry.unit;
-  return `${comma(count)} ${count === 1 ? one : many} · ${g}`;
+  return `${comma(count)} ${count <= 1 ? one : many} · ${g}`;
 }
 
 // Últimos alimentos comidos, el más reciente primero, una vez cada uno, con los gramos y el registro de la última vez.

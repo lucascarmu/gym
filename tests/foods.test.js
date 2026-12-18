@@ -132,6 +132,7 @@ test('amountText says how much was eaten', () => {
   assert.equal(amountText({ grams: 20.3, unit: { one: 'cucharada', many: 'cucharadas', grams: 13.5, count: 1.5 } }), '1,5 cucharadas · 20 g');
   assert.equal(amountText({ grams: 4.2, unit: { one: 'cucharadita', many: 'cucharaditas', grams: 4.2, count: 1 } }), '1 cucharadita · 4,2 g');
   assert.equal(amountText({ grams: 250 }), '250 g');
+  assert.equal(amountText({ grams: 100.5, unit: { one: 'palta', many: 'paltas', grams: 201, count: 0.5 } }), '0,5 palta · 101 g');
 });
 
 test('recentFoods also gives the last entry, to show how much it was', () => {
