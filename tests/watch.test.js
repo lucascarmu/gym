@@ -39,3 +39,8 @@ test('parseWatch reads decimals the shortcut did not round', () => {
   assert.deepEqual(parseWatch('gym-watch activa=8511.6 reposo=25200.45 dias=14'), { kcal: 2408, days: 14 });
   assert.deepEqual(parseWatch('gym-watch activa=8,511.6 reposo=25,200.45 dias=14'), { kcal: 2408, days: 14 });
 });
+
+test('parseWatch reads long decimals from an unrounded sum', () => {
+  assert.deepEqual(parseWatch('gym-watch activa=8.511,6345 reposo=25.200,4512 dias=14'), { kcal: 2408, days: 14 });
+  assert.deepEqual(parseWatch('gym-watch activa=8511.634521 reposo=25200.45 dias=14'), { kcal: 2408, days: 14 });
+});

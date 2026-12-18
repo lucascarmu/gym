@@ -9,7 +9,7 @@ import { openPanel } from './panel.js';
 const SHORTCUT = 'shortcuts://run-shortcut?name=Gym%20Watch';
 const fmt = (n) => Math.round(n).toLocaleString('es-AR');
 const dayMonth = (iso) => new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' });
-let waiting = false; // se abrió el atajo y falta pegar lo que copió
+let waiting = false; // se abrió el atajo: «Pegar» pasa a ser el botón principal
 
 const ERRORS = {
   format: () => 'No encontré los datos del atajo. Volvé a tocar Traer del Watch.',
@@ -22,16 +22,16 @@ export function watchLine(nutrition) {
   return w ? `Usás el gasto del Watch: ${fmt(w.kcal)} kcal por día (${w.days} días, al ${dayMonth(w.at)}).` : null;
 }
 
+// «Pegar» está siempre: si iOS cierra la app mientras corre el atajo, al volver se pega igual.
 export function watchCard(nutrition) {
-  if (waiting) {
-    return `<div class="fd-card"><b>Gasto del Apple Watch</b>
-      <p>Cuando el atajo termine, volvé acá y tocá Pegar.</p>
-      <div class="fd-card-actions"><button class="primary" data-watch-paste>Pegar lo del Watch</button><button data-watch-run>Abrir el atajo</button></div></div>`;
-  }
   const line = watchLine(nutrition);
+  const text = waiting ? 'Cuando el atajo termine, volvé acá y tocá Pegar.'
+    : line ?? 'Con tu Apple Watch, el objetivo puede usar lo que gastás de verdad. Primero armá el atajo en Ajustes → Apple Watch.';
+  const run = `<button class="${waiting || line ? '' : 'primary'}" data-watch-run>${line ? 'Actualizar' : 'Traer del Watch'}</button>`;
+  const paste = `<button class="${waiting ? 'primary' : ''}" data-watch-paste>Pegar lo del Watch</button>`;
   return `<div class="fd-card"><b>Gasto del Apple Watch</b>
-    <p>${line ?? 'Con tu Apple Watch, el objetivo puede usar lo que gastás de verdad. Primero armá el atajo en Ajustes → Apple Watch.'}</p>
-    <div class="fd-card-actions"><button class="${line ? '' : 'primary'}" data-watch-run>${line ? 'Actualizar' : 'Traer del Watch'}</button></div></div>`;
+    <p>${text}</p>
+    <div class="fd-card-actions">${waiting ? paste + run : run + paste}</div></div>`;
 }
 
 async function readClipboard() {
