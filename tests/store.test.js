@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { buildSeed } from '../js/seed.js';
 import {
   load, save, exportJSON, importJSON, openSessionFor, addSet, removeSet, finishSession, removeExerciseFromSession,
+  setProfile, addWeight, addEntry, updateEntry, removeEntry, saveFood, removeFood, lastGramsFor,
+  applyAdjustment, dismissSuggestion, weighLater,
 } from '../js/store.js';
 
 function fakeStorage() {
@@ -42,7 +44,7 @@ test('importJSON rejects a file that is not a backup', () => {
 });
 
 test('importJSON reads back an exported backup', () => {
-  const state = buildSeed(new Date('2026-12-17T10:00:00'));
+  const state = load(fakeStorage());
   assert.deepEqual(importJSON(exportJSON(state)), state);
 });
 
@@ -111,4 +113,81 @@ test('removeExerciseFromSession deletes that exercise and drops an empty session
   const { session } = addSet(state, day.id, { exerciseId: day.exerciseIds[0], reps: 6, weight: 90 }, new Date('2026-12-17T10:00:00'));
   removeExerciseFromSession(state, session.id, day.exerciseIds[0]);
   assert.equal(state.sessions.includes(session), false);
+});
+
+// ---------- Comida ----------
+const profile = { sex: 'male', age: 30, heightCm: 178, bodyFat: null, activity: 'sit', trainingDays: 4, goal: 'cut', pace: 'normal' };
+const rice = { id: 'u1', name: 'Arroz blanco, cocido', kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 };
+const at = (d, h = 12) => new Date(2026, 11, d, h, 0);
+
+test('a new phone starts with empty food tracking', () => {
+  const state = load(fakeStorage());
+  assert.deepEqual(state.nutrition.entries, []);
+  assert.equal(state.nutrition.profile, null);
+});
+
+test('an old backup without food tracking restores fine', () => {
+  const old = buildSeed(new Date('2026-12-17T10:00:00'));
+  delete old.nutrition;
+  const state = importJSON(JSON.stringify(old));
+  assert.deepEqual(state.nutrition.foods, {});
+  assert.equal(state.nutrition.adjustment, 0);
+});
+
+test('setProfile also records that day\'s weight', () => {
+  const state = load(fakeStorage());
+  setProfile(state, { ...profile, weightKg: 80 }, at(17));
+  assert.equal(state.nutrition.profile.goal, 'cut');
+  assert.deepEqual(state.nutrition.weights, [{ date: '2026-12-17', kg: 80 }]);
+});
+
+test('addWeight keeps one weight per day, the last one', () => {
+  const state = load(fakeStorage());
+  addWeight(state, 80, at(17, 8));
+  addWeight(state, 79.5, at(17, 20));
+  addWeight(state, 79.8, at(24));
+  assert.deepEqual(state.nutrition.weights.map((x) => x.kg), [79.5, 79.8]);
+});
+
+test('an entry keeps its values even if the food changes or is deleted later', () => {
+  const state = load(fakeStorage());
+  const id = saveFood(state, { name: 'Proteína Marca X', kcal: 400, protein: 80, carbs: 10, fat: 5, portion: 30 });
+  const food = { id, ...state.nutrition.foods[id] };
+  const entry = addEntry(state, { food, grams: 30, date: '2026-12-17' }, at(17));
+  saveFood(state, { id, name: 'Proteína Marca X', kcal: 380, protein: 75, carbs: 12, fat: 5, portion: 30 });
+  removeFood(state, id);
+  assert.equal(state.nutrition.entries[0].per100.kcal, 400);
+  assert.equal(entry.name, 'Proteína Marca X');
+  assert.equal(state.nutrition.foods[id], undefined);
+});
+
+test('updateEntry changes the grams and removeEntry deletes it', () => {
+  const state = load(fakeStorage());
+  const entry = addEntry(state, { food: rice, grams: 200, date: '2026-12-17' }, at(17));
+  updateEntry(state, entry.id, 250);
+  assert.equal(state.nutrition.entries[0].grams, 250);
+  removeEntry(state, entry.id);
+  assert.equal(state.nutrition.entries.length, 0);
+});
+
+test('lastGramsFor remembers the last amount, or the portion of an own food', () => {
+  const state = load(fakeStorage());
+  assert.equal(lastGramsFor(state, rice), null);
+  addEntry(state, { food: rice, grams: 180, date: '2026-12-16' }, at(16));
+  addEntry(state, { food: rice, grams: 220, date: '2026-12-17' }, at(17));
+  assert.equal(lastGramsFor(state, rice), 220);
+  assert.equal(lastGramsFor(state, { id: 'x', portion: 30 }), 30);
+});
+
+test('applyAdjustment adds up and remembers when; dismiss and weigh later are remembered', () => {
+  const state = load(fakeStorage());
+  applyAdjustment(state, 150, at(17));
+  applyAdjustment(state, -150, at(24));
+  applyAdjustment(state, -150, at(31));
+  assert.equal(state.nutrition.adjustment, -150);
+  assert.equal(state.nutrition.adjustedAt, at(31).toISOString());
+  dismissSuggestion(state, at(31, 13));
+  weighLater(state, at(31, 14));
+  assert.equal(state.nutrition.dismissedAt, at(31, 13).toISOString());
+  assert.equal(state.nutrition.weighLaterOn, '2026-12-31');
 });

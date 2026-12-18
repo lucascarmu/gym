@@ -102,6 +102,9 @@ desde su iPhone 15 Pro, sin depender de la computadora.
   `docs/dibujos-antes-ahora.png`, la comparación con el método anterior.
 - "Agregar ejercicio" ofrece volver a agregar los que se quitaron (conservan historial).
 
+## Agregado 2026-12-17: conteo de calorías
+Diseño aparte en `docs/diseno-calorias.md`; plan en `docs/plan-calorias.md`.
+
 ## Agregado 2026-12-17: progreso en fuerza y en peso con reps
 - Pedido de Lucas: ver progreso también cuando repite el peso y hace más repeticiones, sin perder de
   vista qué peso y cuántas repeticiones hizo.

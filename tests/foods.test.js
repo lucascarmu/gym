@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ALIMENTOS } from '../js/alimentos.js';
+import { normalize, allFoods, searchFoods, recentFoods } from '../js/foods.js';
+
+// Excepciones con valores correctos del USDA: el alcohol aporta 7 kcal por gramo, y el cacao en polvo
+// es un tercio fibra, que casi no aporta calorías.
+const OUTSIDE_THE_RULE = new Set(['Cerveza', 'Vino tinto', 'Cacao amargo en polvo']);
+
+test('every food has a unique name and an id', () => {
+  const names = ALIMENTOS.map((f) => f.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(ALIMENTOS.every((f) => /^u\d+$/.test(f.id)));
+  assert.ok(ALIMENTOS.length >= 200);
+});
+
+test('calories agree with protein, carbs and fat', () => {
+  for (const f of ALIMENTOS) {
+    if (OUTSIDE_THE_RULE.has(f.name)) continue;
+    const fromMacros = 4 * f.protein + 4 * f.carbs + 9 * f.fat;
+    const ok = Math.abs(fromMacros - f.kcal) <= Math.max(20, 0.15 * f.kcal);
+    assert.ok(ok, `${f.name}: ${f.kcal} kcal, por macros ${Math.round(fromMacros)}`);
+  }
+});
+
+test('normalize ignores accents and case', () => {
+  assert.equal(normalize('Ñoquis de CALABAZA, cocidos'), 'noquis de calabaza, cocidos');
+  assert.equal(normalize('Plátano'), 'platano');
+});
+
+const nutrition = (extra = {}) => ({ foods: {}, entries: [], ...extra });
+
+test('search matches the start of each word, in any order', () => {
+  const foods = allFoods(nutrition());
+  const names = (q) => searchFoods(foods, q).map((f) => f.name);
+  assert.ok(names('pollo coc').includes('Pechuga de pollo, cocida'));
+  assert.ok(names('cocida pechuga').includes('Pechuga de pollo, cocida'));
+  assert.ok(!names('pollo coc').includes('Pechuga de pollo, cruda'));
+  const rice = names('arroz');
+  assert.ok(rice.includes('Arroz blanco, crudo') && rice.includes('Arroz blanco, cocido'));
+});
+
+test('search ignores accents in what is typed', () => {
+  const foods = allFoods(nutrition());
+  assert.ok(searchFoods(foods, 'azucar').some((f) => f.name === 'Azúcar'));
+  assert.ok(searchFoods(foods, 'BROCOLI').some((f) => f.name === 'Brócoli, cocido'));
+});
+
+test('names that start with the search come first', () => {
+  const foods = allFoods(nutrition());
+  const found = searchFoods(foods, 'pan');
+  assert.equal(normalize(found[0].name).startsWith('pan'), true);
+});
+
+test('own foods show up, marked as yours, and recent ones come first', () => {
+  const state = nutrition({
+    foods: { pX: { name: 'Proteína Marca X', kcal: 400, protein: 80, carbs: 10, fat: 5, portion: 30 } },
+  });
+  const foods = allFoods(state);
+  const own = foods.find((f) => f.id === 'pX');
+  assert.equal(own.mine, true);
+  const found = searchFoods(foods, 'prote', ['pX']);
+  assert.equal(found[0].id, 'pX');
+  assert.ok(found.some((f) => f.name === 'Proteína de suero (whey)'));
+});
+
+test('recentFoods lists the last foods eaten, newest first, once each, with their grams', () => {
+  const entry = (foodId, grams, at) => ({ foodId, name: foodId, grams, at, per100: {} });
+  const rice = ALIMENTOS.find((f) => f.name === 'Arroz blanco, cocido');
+  const egg = ALIMENTOS.find((f) => f.name === 'Huevo duro');
+  const state = nutrition({
+    entries: [entry(rice.id, 200, '2026-12-15T12:00'), entry(egg.id, 50, '2026-12-16T09:00'), entry(rice.id, 250, '2026-12-16T13:00')],
+  });
+  const recent = recentFoods(state, allFoods(state), 10);
+  assert.deepEqual(recent.map((x) => [x.food.name, x.grams]), [['Arroz blanco, cocido', 250], ['Huevo duro', 50]]);
+});
+
+test('recentFoods skips own foods that were deleted', () => {
+  const state = nutrition({ entries: [{ foodId: 'pGone', name: 'Borrado', grams: 30, at: '2026-12-16T09:00', per100: {} }] });
+  assert.deepEqual(recentFoods(state, allFoods(state), 10), []);
+});

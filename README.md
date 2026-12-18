@@ -1,12 +1,25 @@
 # Gym
 
-App personal para registrar los pesos del gimnasio desde el iPhone. Funciona sin internet
-y guarda todo en el teléfono.
+App personal para registrar los pesos del gimnasio y contar calorías desde el iPhone. Funciona sin
+internet y guarda todo en el teléfono.
 
 ## Instalar en el iPhone
 1. Abrí https://lucascarmu.github.io/gym/ en **Safari**.
 2. Tocá **Compartir** → **Agregar a pantalla de inicio**.
 3. Abrila desde el ícono nuevo (desde ahí los datos quedan guardados de forma permanente).
+
+## Comida
+La pestaña **Comida** empieza con un estudio de nueve preguntas que calcula calorías y macros por día.
+Después se carga lo que se come buscando el alimento y moviendo la regla hasta los gramos de la balanza.
+Los productos de marca se agregan con **Crear alimento**, copiando la etiqueta (por 100 g o por porción).
+
+La lista de alimentos sale de la tabla pública del USDA (FoodData Central, SR Legacy, dominio público).
+Para regenerarla después de cambiar `tools/alimentos-lista.mjs`, bajá el CSV de
+https://fdc.nal.usda.gov/download-datasets (archivo `FoodData_Central_sr_legacy_food_csv_2018-04.zip`),
+descomprimilo y corré:
+```bash
+npm run alimentos -- <carpeta descomprimida>
+```
 
 ## Copia de seguridad
 Ajustes → **Guardar copia** genera un archivo `gym-AAAA-MM-DD.json`. Guardalo en iCloud Drive.

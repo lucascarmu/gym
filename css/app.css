@@ -294,3 +294,88 @@ svg text { stroke: none; } /* el trazo de los íconos engrosaba los números de 
 .thumb:empty { background: none; border: 2px dashed var(--steel-2); }
 .thumb .fig { width: 44px; height: 31px; }
 .sheet { max-height: 88dvh; overflow-y: auto; }
+
+/* ---------- Pantalla completa (estudio y carga de comida) ---------- */
+.pn { height: 100%; display: flex; flex-direction: column; }
+.pn-top { flex: none; display: flex; align-items: center; gap: 14px; padding: calc(var(--top) + 8px) 16px 10px; max-width: 560px; width: 100%; margin: 0 auto; }
+.pn-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 20px calc(var(--bottom) + 16px); max-width: 560px; width: 100%; margin: 0 auto; }
+.pn-scroll { overflow-y: auto; overscroll-behavior: contain; display: block; padding-bottom: calc(var(--bottom) + 40px); }
+.pn .field { background: var(--steel); margin-bottom: 0; width: 100%; }
+
+/* Estudio */
+.st .back { align-self: flex-start; }
+.st-gap { height: 44px; flex: none; }
+.st-hint { color: var(--dust); font-size: 15px; margin-top: 8px; }
+.st-answer { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 0; }
+.st-opts { display: grid; gap: 10px; }
+.st-opt { text-align: left; padding: 18px; border-radius: 20px; background: var(--steel); transition: transform .12s; }
+.st-opt:active { transform: scale(.98); }
+.st-opt b { display: block; font-size: 19px; font-weight: 650; }
+.st-opt span { display: block; color: var(--dust); font-size: 15px; margin-top: 2px; }
+.st-opt[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--steel)); }
+.st-unknown { margin-top: 10px; }
+.st-result { overflow-y: auto; }
+.st-kcal { justify-content: flex-start; margin-top: 6px; }
+.st-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.st-macros b { display: block; font: 700 34px/1 var(--num); color: var(--accent); padding-top: 4px; }
+.st-macros span { color: var(--dust); font-size: 13px; }
+.st-why { margin: 22px 0 24px; display: grid; gap: 10px; color: var(--dust); font-size: 15px; }
+.st-why b { color: var(--chalk); font-weight: 600; }
+
+/* ---------- Comida ---------- */
+.fd-date { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.fd-date span { font-weight: 650; font-size: 18px; }
+.fd-arrow { width: 44px; height: 44px; border-radius: 50%; background: var(--steel); display: grid; place-items: center; }
+.fd-arrow svg { width: 22px; height: 22px; }
+.fd-arrow:disabled { opacity: .25; cursor: default; }
+.fd-main { display: grid; justify-items: center; margin-top: 18px; }
+.fd-disc { position: relative; display: grid; place-items: center; }
+.fd-disc > b { position: absolute; font: 700 30px/1 var(--num); padding-top: 4px; }
+.ring { display: block; }
+.ring circle { fill: none; }
+.ring-bg { stroke: var(--steel); }
+.ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .5s cubic-bezier(.2, .8, .2, 1); }
+.fd-center { position: absolute; display: grid; justify-items: center; text-align: center; }
+.fd-center span { color: var(--dust); font-size: 14px; }
+.fd-center b { font: 700 64px/1 var(--num); padding-top: 8px; font-variant-numeric: tabular-nums; }
+.fd-center .fd-done { font-size: 46px; color: var(--accent); padding: 8px 0 2px; }
+.fd-center i, .fd-meta i { font-style: normal; color: var(--dust); }
+.fd-eaten { color: var(--dust); font-size: 15px; margin-top: 10px; }
+.fd-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 22px; text-align: center; }
+.fd-macro { display: grid; justify-items: center; }
+.fd-name { font-weight: 650; font-size: 15px; margin-top: 6px; }
+.fd-meta { color: var(--dust); font-size: 13px; line-height: 1.3; }
+.fd-add { margin-top: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.fd-add svg { width: 22px; height: 22px; stroke-width: 2.6; }
+.fd-card { margin-top: 16px; background: var(--steel); border-radius: 22px; padding: 18px; }
+.fd-card > b { display: block; font-size: 18px; font-weight: 650; }
+.fd-card p { color: var(--dust); font-size: 15px; margin: 6px 0 14px; }
+.fd-card-actions { display: flex; gap: 8px; }
+.fd-card-actions button { flex: 1; height: 48px; border-radius: 14px; background: var(--steel-2); font-weight: 650; }
+.fd-card-actions .primary { background: var(--chalk); color: var(--iron); }
+.fd-kcal { flex: none; font: 700 22px/1 var(--num); padding-top: 3px; }
+.fd-intro { display: grid; justify-items: center; text-align: center; margin-top: 28px; }
+.fd-intro .fd-disc > b { font-size: 84px; color: var(--dust); }
+.fd-intro .sub { margin: 4px 0 26px; }
+.fd-sheet-big { font-size: 84px; }
+
+/* Cargar comida */
+.fd-search { flex: 1; height: 44px; border-radius: 14px; }
+.pn-scroll .section-title { margin-top: 12px; }
+.fd-create { margin-top: 16px; }
+.fd-weigh .ex-count { margin-top: 6px; }
+.fd-live { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-top: 14px; }
+.fd-live b { display: block; font: 700 30px/1 var(--num); padding-top: 4px; color: var(--accent); }
+.fd-live div:first-child b { color: var(--chalk); }
+.fd-live span { color: var(--dust); font-size: 13px; }
+.fd-more { display: flex; justify-content: center; gap: 8px; min-height: 12px; }
+.fd-more button { height: 48px; padding: 0 16px; color: var(--dust); font-weight: 600; }
+.fd-more .warn { color: var(--red); }
+.fd-form .ex-count { margin: 6px 0 18px; }
+.fd-label { display: grid; gap: 6px; color: var(--dust); font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.fd-label[hidden] { display: none; }
+.fd-form .switch { margin: 0 0 14px; }
+.fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.fd-error { color: var(--red); font-size: 15px; font-weight: 600; min-height: 22px; margin-bottom: 8px; }
+.st-answer.st-low { justify-content: flex-end; }
+.fd-left { color: var(--chalk); }

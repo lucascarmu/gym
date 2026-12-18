@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "dibujos": "node tools/dibujos.mjs"
+    "dibujos": "node tools/dibujos.mjs",
+    "alimentos": "node tools/alimentos.mjs"
   }
 }

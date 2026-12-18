@@ -1,10 +1,12 @@
 // Guarda la app en el teléfono para que abra sin internet.
 // Al publicar cambios, subí el número de versión para que se actualice.
-const VERSION = 'gym-v6';
+const VERSION = 'gym-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/logic.js', 'js/seed.js', 'js/store.js', 'js/ui.js', 'js/picker.js', 'js/chart.js', 'js/figures.js', 'js/dibujos.js',
+  'js/nutrition.js', 'js/foods.js', 'js/alimentos.js',
   'js/views/home.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js',
+  'js/views/food.js', 'js/views/food-add.js', 'js/views/study.js', 'js/views/panel.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

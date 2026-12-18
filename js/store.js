@@ -2,6 +2,7 @@
 import { buildSeed, uid } from './seed.js';
 import { isRecord } from './logic.js';
 import { figureKeyFor } from './figures.js';
+import { localDate } from './nutrition.js';
 
 const KEY = 'gym.v1';
 const OPEN_HOURS = 12;
@@ -16,12 +17,19 @@ function validate(state) {
   return migrate(state);
 }
 
+const emptyNutrition = () => ({
+  profile: null, adjustment: 0, adjustedAt: null, dismissedAt: null, weighLaterOn: null,
+  foods: {}, entries: [], weights: [],
+});
+
 // Ejercicios guardados sin dibujo (de antes de que existieran o de antes de que se diseñara el
-// suyo): reciben el que corresponde a su nombre, si ya hay uno.
+// suyo): reciben el que corresponde a su nombre, si ya hay uno. Copias de antes de la comida:
+// reciben la parte de comida vacía.
 function migrate(state) {
   for (const exercise of Object.values(state.exercises)) {
     if (!exercise.figure) exercise.figure = figureKeyFor(exercise.name);
   }
+  state.nutrition = { ...emptyNutrition(), ...state.nutrition };
   return state;
 }
 
@@ -34,7 +42,7 @@ export function load(storage = defaultStorage()) {
       storage.setItem(`${KEY}.corrupt`, raw); // nunca se pisa sin dejar copia
     }
   }
-  const state = buildSeed(new Date());
+  const state = migrate(buildSeed(new Date()));
   save(state, storage);
   return state;
 }
@@ -92,4 +100,68 @@ export function removeExerciseFromSession(state, sessionId, exerciseId) {
   const session = state.sessions[i];
   session.sets = session.sets.filter((x) => x.exerciseId !== exerciseId);
   if (!session.sets.length) state.sessions.splice(i, 1);
+}
+
+// ---------- Comida ----------
+const VALUES = ['kcal', 'protein', 'carbs', 'fat'];
+const per100Of = (food) => Object.fromEntries(VALUES.map((k) => [k, food[k]]));
+
+export function addWeight(state, kg, now = new Date()) {
+  const date = localDate(now);
+  const weights = state.nutrition.weights.filter((x) => x.date !== date);
+  weights.push({ date, kg });
+  weights.sort((a, b) => a.date.localeCompare(b.date));
+  state.nutrition.weights = weights;
+}
+
+export function setProfile(state, { weightKg, ...profile }, now = new Date()) {
+  state.nutrition.profile = { ...profile, at: now.toISOString() };
+  addWeight(state, weightKg, now);
+}
+
+// Cada registro guarda nombre y valores por 100 g del momento: lo comido no cambia si después se
+// corrige o se borra el alimento.
+export function addEntry(state, { food, grams, date }, now = new Date()) {
+  const entry = { id: uid(), date, at: now.toISOString(), foodId: food.id, name: food.name, grams, per100: per100Of(food) };
+  state.nutrition.entries.push(entry);
+  return entry;
+}
+
+export function updateEntry(state, id, grams) {
+  const entry = state.nutrition.entries.find((x) => x.id === id);
+  if (entry) entry.grams = grams;
+}
+
+export function removeEntry(state, id) {
+  state.nutrition.entries = state.nutrition.entries.filter((x) => x.id !== id);
+}
+
+// Alimentos propios (productos de marca, por ejemplo), guardados por 100 g y con su porción en gramos.
+export function saveFood(state, { id, name, portion = null, ...values }) {
+  const key = id ?? `p${uid()}`;
+  state.nutrition.foods[key] = { name, ...per100Of(values), portion };
+  return key;
+}
+
+export function removeFood(state, id) {
+  delete state.nutrition.foods[id];
+}
+
+// Gramos con que empieza la regla: los últimos usados con ese alimento, o su porción si es propio.
+export function lastGramsFor(state, food) {
+  const last = state.nutrition.entries.filter((x) => x.foodId === food.id).at(-1);
+  return last?.grams ?? food.portion ?? null;
+}
+
+export function applyAdjustment(state, change, now = new Date()) {
+  state.nutrition.adjustment += change;
+  state.nutrition.adjustedAt = now.toISOString();
+}
+
+export function dismissSuggestion(state, now = new Date()) {
+  state.nutrition.dismissedAt = now.toISOString();
+}
+
+export function weighLater(state, now = new Date()) {
+  state.nutrition.weighLaterOn = localDate(now);
 }

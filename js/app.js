@@ -1,17 +1,18 @@
 import { load, save } from './store.js';
 import { renderHome } from './views/home.js';
 import { renderProgress } from './views/progress.js';
+import { renderFood, showToday } from './views/food.js';
 import { renderSettings } from './views/settings.js';
 
 const view = document.getElementById('view');
-const screens = { train: renderHome, progress: renderProgress, settings: renderSettings };
+const screens = { train: renderHome, food: renderFood, progress: renderProgress, settings: renderSettings };
 let tab = 'train';
 
 const ctx = {
   state: load(),
   save() { save(ctx.state); },
   replace(next) { ctx.state = next; save(next); render(); },
-  go(next) { tab = next; render(); window.scrollTo(0, 0); },
+  go(next) { if (next === 'food') showToday(); tab = next; render(); window.scrollTo(0, 0); },
   render,
 };
 

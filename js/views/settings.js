@@ -3,6 +3,8 @@ import { uid } from '../seed.js';
 import { relativeDay, formatWeight } from '../logic.js';
 import { dayColor, esc, icon, toast, confirmSheet, promptSheet, actionSheet } from '../ui.js';
 import { figureSvg, figureKeyFor } from '../figures.js';
+import { targets, latestWeight } from '../nutrition.js';
+import { openStudy } from './study.js';
 
 const BACKUP_KEY = 'gym.lastBackup';
 const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -37,6 +39,16 @@ async function saveBackup(state) {
   }
 }
 
+const GOAL_NAMES = { gain: 'Ganar masa', cut: 'Definir', keep: 'Mantenerte' };
+const PACE_NAMES = { slow: 'ritmo tranquilo', normal: 'ritmo normal', fast: 'ritmo rápido' };
+
+function studyLine(n) {
+  if (!n.profile) return 'Todavía no lo hiciste. Calcula tus calorías y macros.';
+  const kcal = targets(n.profile, latestWeight(n), n.adjustment).kcal.toLocaleString('es-AR');
+  const goal = n.profile.goal === 'keep' ? GOAL_NAMES.keep : `${GOAL_NAMES[n.profile.goal]}, ${PACE_NAMES[n.profile.pace]}`;
+  return `${goal}: ${kcal} kcal por día. Tocá para rehacerlo.`;
+}
+
 export function renderSettings(root, ctx) {
   const { state } = ctx;
   const sets = state.sessions.filter((x) => !x.imported).reduce((n, x) => n + x.sets.length, 0);
@@ -50,6 +62,12 @@ export function renderSettings(root, ctx) {
         <span class="disc">${day.exerciseIds.length}</span>
         <span class="row-main"><span class="row-name">${esc(day.name)}</span></span>${icon.chevron}</button>`).join('')}
       <button class="row add" data-add-day><span class="plus">${plus}</span>Agregar día</button>
+    </div>
+
+    <h2 class="section-title">Comida</h2>
+    <div class="rows">
+      <button class="row" data-study><span class="row-main"><span class="row-name">Tu estudio</span>
+        <span class="row-meta">${studyLine(state.nutrition)}</span></span>${icon.chevron}</button>
     </div>
 
     <h2 class="section-title">Copia de seguridad</h2>
@@ -71,6 +89,7 @@ export function renderSettings(root, ctx) {
   </div>`;
 
   root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => renderDay(root, ctx, b.dataset.day)));
+  root.querySelector('[data-study]').addEventListener('click', () => openStudy(ctx, { onDone: () => toast('Estudio guardado') }));
   root.querySelector('[data-add-day]').addEventListener('click', async () => {
     const name = await promptSheet({ title: 'Nombre del día nuevo', placeholder: 'Ej.: Full body', action: 'Agregar día' });
     if (!name) return;
