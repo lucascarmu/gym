@@ -100,7 +100,7 @@ export function search(ctx, panel, date, query, pick = null) {
   input.addEventListener('input', list);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
   list();
-  if (!query) input.focus();
+  if (!query) panel.focus(input);
 }
 
 // Pantalla de cantidad: en gramos con la regla, o contando (2 huevos) si el alimento tiene unidad.
